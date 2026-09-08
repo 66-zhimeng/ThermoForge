@@ -190,3 +190,17 @@ def test_finding_written_as_markdown(ledger, tmp_path):
     text = (tmp_path / "research" / "findings" / "F-0001.md").read_text(
         encoding="utf-8")
     assert text.startswith("---\n") and "传感器漂移" in text
+
+
+def test_dashboard_progress_scans_each_collection_once(ledger, monkeypatch):
+    first, _, _ = _seed_entities(ledger)
+    second = ledger.create_goal("second", actor=ACTOR)
+    expected = {g["id"]: ledger.goal_progress(g["id"]) for g in (first, second)}
+    calls = []
+    original = ledger._entities
+    def counted(kind=None):
+        calls.append(kind)
+        return original(kind)
+    monkeypatch.setattr(ledger, "_entities", counted)
+    assert ledger.all_goal_progress() == expected
+    assert calls == ["hypothesis", "experiment", "model", "goal"]

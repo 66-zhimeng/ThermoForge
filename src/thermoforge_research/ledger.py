@@ -530,6 +530,22 @@ class ResearchLedger:
                        if e["refs"].get("goal_id") == goal_id]
         models = [m for m in self._entities("model")
                   if m["refs"].get("goal_id") == goal_id]
+        return self._progress_summary(goal_id, hypotheses, experiments, models)
+
+    def all_goal_progress(self) -> dict[str, dict[str, Any]]:
+        """Scan each entity collection once for a whole-dashboard snapshot."""
+        grouped: dict[str, dict[str, list]] = {}
+        for kind in ("hypothesis", "experiment", "model"):
+            for entity in self._entities(kind):
+                goal_id = entity.get("refs", {}).get("goal_id")
+                grouped.setdefault(goal_id, {}).setdefault(kind, []).append(entity)
+        return {goal["id"]: self._progress_summary(
+            goal["id"], grouped.get(goal["id"], {}).get("hypothesis", []),
+            grouped.get(goal["id"], {}).get("experiment", []),
+            grouped.get(goal["id"], {}).get("model", [])) for goal in self.list_goals()}
+
+    @staticmethod
+    def _progress_summary(goal_id, hypotheses, experiments, models) -> dict[str, Any]:
         by_status: dict[str, int] = {}
         for exp in experiments:
             by_status[exp["status"]] = by_status.get(exp["status"], 0) + 1

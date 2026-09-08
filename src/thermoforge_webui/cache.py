@@ -131,3 +131,10 @@ def invalidate() -> None:
 def overview_v2() -> dict:
     from .services.overview import v2_snapshot
     return v2_snapshot(RESEARCH_ROOT)
+
+
+def refresh_overview() -> None:
+    """Refresh dashboard facts without evicting dataset and preview caches."""
+    status_panel.clear()
+    experiment_list.clear()
+    overview_v2.clear()

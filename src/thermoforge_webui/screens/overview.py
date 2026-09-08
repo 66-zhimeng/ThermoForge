@@ -57,7 +57,7 @@ def overview_page() -> None:
 
 @st.fragment(run_every="20s")
 def _live_overview() -> None:
-    st.button("刷新总览", on_click=cache.invalidate)
+    st.button("刷新总览", on_click=cache.refresh_overview)
     snapshot = cache.overview_v2()
     status = merge_goals(cache.status_panel(recent=8), snapshot)
     if snapshot["error"]:

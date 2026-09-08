@@ -35,8 +35,9 @@ def build_status(ctx: ToolContext, *, recent: int = 5) -> dict[str, Any]:
 
     goals = []
     stop_reasons: dict[str, int] = {}
+    progress_by_goal = ledger.all_goal_progress()
     for goal in ledger.list_goals():
-        progress = ledger.goal_progress(goal["id"])
+        progress = progress_by_goal[goal["id"]]
         goals.append({
             "goal_id": goal["id"],
             "name": goal.get("name"),

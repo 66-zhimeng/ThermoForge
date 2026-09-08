@@ -37,15 +37,19 @@ def data_page() -> None:
     _summary_cards(ref, revisions, profile)
 
     tab_vars, tab_profile, tab_series, tab_lineage = st.tabs(
-        ["变量", "画像", "时序预览", "血缘"])
+        ["变量", "画像", "时序预览", "血缘"], key="data_active_tab", on_change="rerun")
     with tab_vars:
-        _variables(schema)
+        if tab_vars.open:
+            _variables(schema)
     with tab_profile:
-        _profile(profile)
+        if tab_profile.open:
+            _profile(profile)
     with tab_series:
-        _series(ref, schema)
+        if tab_series.open:
+            _series(ref, schema)
     with tab_lineage:
-        _lineage(ref)
+        if tab_lineage.open:
+            _lineage(ref)
 
 
 def _picker(revisions: list[catalog.RevisionRow]) -> str:
