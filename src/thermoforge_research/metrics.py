@@ -8,7 +8,7 @@ RMSE / MAE / MAPE / CVRMSE / NMBE / R2 的**单一实现**，比率制（非百�
 - 默认 **micro**（全样本合并），同时附带 per-object 明细（§5.3）。
 - MAPE 剔除 `|y| < y_floor` 的样本并报告 `mape_valid_fraction`；
   `y_floor` 默认取 `0.05 * max(|y|)`（额定功率 5% 的代理，[草案]，§5.1）。
-  有效样本比例 < `min_valid_fraction`（默认 0.8）报 **TFX-905**。
+  有效样本比例 < `min_valid_fraction`（默认 0.8）时 MAPE 记为 None 并说明原因，其他指标继续计算。
 - CVRMSE / NMBE 在 `mean(y) ≈ 0` 时未定义，R2 在 `var(y) ≈ 0` 时未定义；
   三者一律记为 None 并给出说明，不产生一个看似正常的数字。
 - 输入中的 NaN 属于缺陷（conventions §4.2），直接报错而不是静默剔除。
@@ -139,7 +139,7 @@ def compute_metrics(
     """在一组预测结果上计算指标（唯一入口，§5.3）。
 
     - `y_floor=None` 时取 `0.05 * max(|y|)`（[草案] 默认值）。
-    - MAPE 有效样本比例 < `min_valid_fraction` 报 TFX-905（§5.1）。
+    - MAPE 覆盖不足时记为未定义，保留全样本及其他指标（§5.1）。
     - `object_ids` 提供时附 per-object 明细（micro 为主口径）。
     """
     y = _as_array(y_true, "y_true")
@@ -167,14 +167,15 @@ def compute_metrics(
         elif name == "MAPE":
             value, valid_fraction = mape(y, yhat, floor)
             if valid_fraction < min_valid_fraction:
-                raise ResearchError(
-                    "TFX-905",
+                values[name] = None
+                undefined[name] = (
                     f"MAPE 有效样本比例 {valid_fraction:.3f} < {min_valid_fraction}"
-                    f"（|y| >= y_floor={floor} 的样本不足，§5.1）",
+                    f"（|y| >= y_floor={floor} 的样本不足，§5.1）；未报告部分样本 MAPE"
                 )
-            values[name] = value
-            if value is None:
-                undefined[name] = "无 |y| >= y_floor 的样本"
+            else:
+                values[name] = value
+                if value is None:
+                    undefined[name] = "无 |y| >= y_floor 的样本"
         elif name == "CVRMSE":
             values[name] = cvrmse(y, yhat)
             if values[name] is None:

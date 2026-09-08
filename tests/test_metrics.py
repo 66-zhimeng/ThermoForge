@@ -52,12 +52,25 @@ def test_default_y_floor_is_5_percent_of_max():
     assert report.mape_valid_fraction == pytest.approx(19 / 20)
 
 
-def test_mape_low_valid_fraction_raises_tfx905():
-    y = [100.0, 1.0, 1.0, 1.0, 1.0]  # 有效比例 0.2 < 0.8
-    p = [100.0, 0.0, 0.0, 0.0, 0.0]
-    with pytest.raises(ResearchError) as excinfo:
-        compute_metrics(y, p, ["MAPE"], y_floor=5.0)
-    assert excinfo.value.code == "TFX-905"
+def test_mape_low_coverage_preserves_zero_samples_and_other_metrics():
+    y = [100.0, 0.0, 0.0, 0.0, 0.0]
+    p = [100.0, 10.0, 10.0, 10.0, 10.0]
+    report = compute_metrics(y, p, y_floor=5.0, object_ids=["fan"] * 5)
+    assert report.n_samples == 5
+    assert report.metrics["MAPE"] is None
+    assert report.mape_valid_fraction == .2
+    assert "0.200 < 0.8" in report.undefined["MAPE"]
+    assert report.metrics["MAE"] == 8.0
+    assert report.metrics["RMSE"] == pytest.approx(math.sqrt(80))
+    assert report.per_object["fan"]["metrics"]["MAPE"] is None
+
+
+def test_all_zero_targets_have_defined_absolute_errors():
+    report = compute_metrics([0., 0.], [1., 2.], y_floor=1e-6)
+    assert report.metrics["MAPE"] is None
+    assert report.mape_valid_fraction == 0
+    assert report.metrics["MAE"] == 1.5
+    assert report.metrics["CVRMSE"] is None
 
 
 def test_cvrmse_undefined_when_mean_near_zero():
@@ -119,3 +132,11 @@ def test_unknown_metric_rejected():
     with pytest.raises(ValueError):
         compute_metrics([1.0], [1.0], ["SMAPE"])
     assert "NMBE" in METRIC_NAMES  # DD-14：NMBE 为必报偏差指标
+
+
+def test_unavailable_mape_cannot_satisfy_required_acceptance():
+    from thermoforge_v2.objectives import _check_threshold
+    report = compute_metrics([0., 0., 100.], [0., 0., 100.], y_floor=1e-6)
+    result = _check_threshold({"metric": "MAPE", "operator": "le", "limit": .1}, report.metrics)
+    assert result["status"] == "unknown"
+    assert result["value"] is None
