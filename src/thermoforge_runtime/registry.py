@@ -42,6 +42,7 @@ from .artifact import load_model_artifact
 from .errors import ModelRegistryError
 from .inference import measure_latency
 from .package import load_signature, verify_package
+from .input_mapping import load_input_mapping
 
 # 延迟口径（implementation-notes §9.3）：batch=1，预热 100 次，测 1000 次
 LATENCY_WARMUP = 100
@@ -311,6 +312,10 @@ class ModelRegistry:
     def _gate_signature(pkg: Path, tfom_registry: Any) -> dict[str, Any]:
         """签名与 TFOM 兼容（TFM-1001）：对象模型存在、属性齐全、单位兼容。"""
         signature, _, _ = load_signature(pkg)
+        try:
+            mapped = load_input_mapping(pkg, [port.property_code for port in signature.inputs])
+        except (ValueError, KeyError, OSError) as exc:
+            raise ModelRegistryError("TFM-1001", f"模型包输入来源映射无效：{exc}") from exc
         if tfom_registry is None:
             return {"name": "signature_tfom", "ok": True,
                     "detail": "未提供 TFOM 注册表，跳过兼容检查"}
@@ -325,12 +330,30 @@ class ModelRegistry:
                 "TFM-1001",
                 f"TFOM 版本 {model.version} 不满足签名兼容范围 {compat!r}",
             )
-        for port in (*signature.inputs, *signature.outputs):
-            prop = model.properties.get(port.property_code)
+        checks = [(port, model, port.property_code) for port in signature.outputs]
+        for port in signature.inputs:
+            if mapped is None:
+                checks.append((port, model, port.property_code))
+                continue
+            source_ids = {binding[port.property_code] for binding in mapped["input_bindings"].values()}
+            for source_id in source_ids:
+                source = mapped["input_sources"][source_id]
+                source_model = tfom_registry.get(source["object_model_id"])
+                if source_model is None:
+                    raise ModelRegistryError("TFM-1001", f"输入源物模型未注册：{source_id}")
+                try:
+                    unit_matches = conversion_factor(port.unit, source["unit"]) == (1.0, 0.0)
+                except (UnitError, KeyError) as exc:
+                    raise ModelRegistryError("TFM-1001", f"输入源单位无效：{source_id}") from exc
+                if not unit_matches or port.dtype != source.get("dtype"):
+                    raise ModelRegistryError("TFM-1001", f"输入签名与来源单位/类型不一致：{source_id}")
+                checks.append((port, source_model, source["property_code"]))
+        for port, port_model, source_property in checks:
+            prop = port_model.properties.get(source_property)
             if prop is None:
                 raise ModelRegistryError(
                     "TFM-1001",
-                    f"签名属性不属于 {signature.object_model}: {port.property_code}",
+                    f"签名属性没有有效 TFOM 来源: {port.property_code} → {source_property}",
                 )
             try:
                 conversion_factor(port.unit, prop.unit)

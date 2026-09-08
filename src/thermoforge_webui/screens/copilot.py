@@ -22,9 +22,9 @@ PENDING_QUESTION_KEY = "copilot_pending_question"
 
 # 侧栏快速提问会把问题塞进 session_state，切到本页后自动发出
 SUGGESTIONS = [
-    "现在整体进展怎么样？",
+    "查询当前活动 API 的设备和实时值，检查有没有空值或异常。",
+    "从活动 API 查询 2025 年历史数据，验证是否适合训练，先不要启动研究。",
     "哪次实验效果最好？为什么？",
-    "我的数据能拿来建模吗？有什么问题？",
     "最近一次实验为什么这么差？",
 ]
 
@@ -60,7 +60,7 @@ def copilot_page() -> None:
     else:
         _finish_turn(session)
 
-    question = st.chat_input("问点什么，比如「哪次实验最好，为什么」",
+    question = st.chat_input("问点什么，比如「查询活动 API 的实时值和历史数据」",
                              disabled=session.busy)
     pending = st.session_state.pop(PENDING_QUESTION_KEY, None)
     asked = question or pending
@@ -75,7 +75,8 @@ def copilot_page() -> None:
 def _header(session: CopilotSession) -> None:
     columns = st.columns([5, 1])
     columns[0].caption(
-        "副驾能查数据、做体检、跑实验、比模型，并把你带到对应页面。"
+        "副驾可直接查询活动 API 的设备、实时值和历史数据，无需先导入快照。"
+        "也能检查固定实验快照、比较模型，并把你带到对应页面。"
         "需要人工审批的动作（预处理规则）会停下来让你点。")
     if columns[1].button("清空对话", width="stretch", disabled=session.busy):
         session.reset()

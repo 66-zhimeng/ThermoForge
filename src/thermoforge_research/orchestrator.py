@@ -273,23 +273,29 @@ class ResearchOrchestrator:
         env = tf_dataset_modelability(self.ctx, self.dataset_ref,
                                       goal_id=self.goal_id,
                                       same_origin_corr=self.same_origin_corr)
-        artifact = next((a for a in env.get("artifacts", [])
-                         if a.get("kind") == "modelability_report"), None)
-        if env["status"] == "FAIL":
-            blockers = env["summary"]["blockers"]
-            return self._stop(
-                STOP_MODELABILITY_FAILED,
-                f"可建模性报告存在阻断级检查未过: {blockers}（G3 门禁）",
-                evidence={"blockers": blockers,
-                          "warnings": env["summary"]["warnings"],
-                          "checks": env["summary"]["checks"],
-                          "report_artifact": (artifact or {}).get("path")},
-            )
+        stop = self._modelability_stop(env)
+        if stop:
+            return stop
         ledger.transition(
             self.goal_id, "BASELINE_MODELING",
             reason=f"可建模性门禁通过（warnings={env['summary']['warnings']}）",
             actor=self.ctx.actor,
         )
+        return None
+
+    def _modelability_stop(self, env: Mapping[str, Any]) -> dict[str, Any] | None:
+        artifact = next((a for a in env.get("artifacts", [])
+                         if a.get("kind") == "modelability_report"), None)
+        if not env["ok"]:
+            blockers = env["summary"].get("blockers") or [env["summary"].get("error") or "检查失败"]
+            return self._stop(
+                STOP_MODELABILITY_FAILED,
+                f"可建模性报告存在阻断级检查未过: {blockers}（G3 门禁）",
+                evidence={"blockers": blockers,
+                          "warnings": env["summary"].get("warnings", []),
+                          "checks": env["summary"].get("checks", []),
+                          "report_artifact": (artifact or {}).get("path")},
+            )
         return None
 
     # ---------------------------------------------------------------- 预算
@@ -395,6 +401,16 @@ class ResearchOrchestrator:
             return self._stop(
                 STOP_HUMAN_CONFIRMATION, str(plan["needs_human"]),
             )
+
+        view = ledger.get(str(plan["view_id"])).get("definition") or {}
+        if view.get("feature_sources"):
+            env = tf_dataset_modelability(
+                self.ctx, self.dataset_ref, goal_id=self.goal_id,
+                view_id=str(plan["view_id"]), same_origin_corr=self.same_origin_corr)
+            stop = self._modelability_stop(env)
+            if stop:
+                self._persist_orphan_trace(round_number, "modelability_failed")
+                return stop
 
         # 内置闭集表达不了的函数形式 → 规划器可以随计划附一份模块源码。
         # 没有这条通道时，规划器只能停下来要人代交（实测 RG-0017：它自己

@@ -9,6 +9,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -66,7 +68,26 @@ def dataset_refs(ctx: ToolContext) -> list[str]:
 
 def schema_of(ctx: ToolContext, ref: str) -> dict[str, Any]:
     envelope = tf_dataset_schema(ctx, ref)
-    return envelope.get("summary") or {} if envelope.get("ok") else {}
+    if not envelope.get("ok"):
+        return {}
+    summary = dict(envelope.get("summary") or {})
+    # 工具摘要只含前 50 个变量；页面选择跨实例来源必须看到完整元数据。
+    for artifact in entries(envelope.get("artifacts")):
+        if artifact.get("kind") != "schema":
+            continue
+        try:
+            full = json.loads(Path(artifact["path"]).read_text(encoding="utf-8"))
+            if not isinstance(full, dict):
+                raise ValueError("schema artifact 必须为对象")
+            variables = entries(full.get("variables"))
+            summary.update(variables=variables, objects=entries(full.get("objects")),
+                           variable_ids=sorted(v["variable_id"] for v in variables),
+                           property_codes=sorted({v["property_code"] for v in variables}))
+        except (OSError, ValueError, KeyError, TypeError):
+            # 保留旧浏览页的降级行为；研究配置会检查变量清单是否完整。
+            pass
+        break
+    return summary
 
 
 def profile_of(ctx: ToolContext, ref: str) -> dict[str, Any]:
@@ -81,8 +102,8 @@ def variables_frame(schema: dict[str, Any]) -> pd.DataFrame:
     for variable in entries(schema.get("variables")):
         rows.append({
             "变量": variable.get("variable_id"),
-            "来源": ("实测" if variable.get("source_kind") == "measured"
-                     else "派生"),
+            "来源": {"measured": "实测", "derived": "派生", "estimated": "估算",
+                     "manual": "人工录入"}.get(variable.get("source_kind"), "未声明"),
             "对象": variable.get("object_id"),
             "属性": variable.get("property_code"),
             "单位": variable.get("unit"),

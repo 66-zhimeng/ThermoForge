@@ -36,7 +36,7 @@ def test_registry_matches_doc_full_set():
     doc_rows = _parse_doc_table()
     assert len(doc_rows) >= 50, "解析到的错误码行数异常，文档格式可能已变化"
     assert set(doc_rows) == set(ERROR_REGISTRY)
-    assert len(ERROR_REGISTRY) == 61
+    assert len(ERROR_REGISTRY) == 66
 
 
 def test_registry_names_match_doc():

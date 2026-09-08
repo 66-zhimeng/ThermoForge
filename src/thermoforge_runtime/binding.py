@@ -97,7 +97,7 @@ class DeploymentBinding:
             prop = self._var_to_prop.get(str(var))
             if prop is None:
                 obj, _, tail = str(var).partition(".")
-                if obj == self.object_id and tail:
+                if obj == self.object_id and tail and tail not in self._prop_to_var:
                     prop = tail
             if prop is not None:
                 out[prop] = value

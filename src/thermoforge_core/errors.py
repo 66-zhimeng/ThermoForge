@@ -53,7 +53,7 @@ def _e(code: str, name: str, level: str, trigger: str) -> ErrorDef:
     return ErrorDef(code=code, name=name, level=level, trigger=trigger)
 
 
-# conventions.md §7 全量注册表（61 条）
+# conventions.md §7 全量注册表（66 条）
 ERROR_REGISTRY: dict[str, ErrorDef] = {e.code: e for e in [
     # §7.2 结构与格式 TFDC-1xx
     _e("TFDC-101", "FILE_FORMAT_UNSUPPORTED", "ERROR", "非 .xlsx（含 .xls、.xlsm、.csv）"),
@@ -124,6 +124,12 @@ ERROR_REGISTRY: dict[str, ErrorDef] = {e.code: e for e in [
     _e("TFM-1005", "SMOKE_TEST_FAILED", "ERROR", "冷环境加载或最小推理失败"),
     _e("TFM-1006", "VERSION_CONFLICT", "ERROR", "同版本号内容发生变化"),
     _e("TFM-1007", "ROLLBACK_TARGET_MISSING", "ERROR", "无可回滚的上一生产版本"),
+    # §7.10 HTTP 历史数据接入 TFAPI-00x
+    _e("TFAPI-001", "API_CONFIG_INVALID", "ERROR", "数据源地址、时间范围或点位映射无效"),
+    _e("TFAPI-002", "API_RESPONSE_INVALID", "ERROR", "网络请求失败、点位查询失败或响应违反接口契约"),
+    _e("TFAPI-003", "API_HISTORY_INCOMPLETE", "ERROR", "历史截断无法恢复、时间戳冲突或超过完整导入上限"),
+    _e("TFAPI-004", "API_QUALITY_NOT_GOOD", "WARN", "非 GOOD 质量历史点置空，原始值保留在来源快照"),
+    _e("TFAPI-005", "API_HISTORY_EMPTY", "ERROR", "所选点位没有有效历史数据"),
 ]}
 
-assert len(ERROR_REGISTRY) == 61, "错误码注册表条目数与 conventions.md §7 不一致"
+assert len(ERROR_REGISTRY) == 66, "错误码注册表条目数与 conventions.md §7 不一致"

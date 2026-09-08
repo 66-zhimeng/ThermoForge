@@ -26,8 +26,9 @@ import yaml
 
 from thermoforge_core.canonical import canonical_json, sha256_hex
 from thermoforge_core.errors import Level
-from thermoforge_core.naming import is_property_code
+from thermoforge_core.naming import is_object_id, is_property_code, is_variable_id
 from thermoforge_core.timeutil import parse_time_resolution
+from thermoforge_core.units import normalize_unit
 
 from .vault import DataVault, VaultError
 
@@ -126,17 +127,184 @@ def validate_view_definition(doc: Mapping[str, Any]) -> None:
             + (f"收到 {got!r}，缺版本号 —— 用 tf_dataset_list 查最新 rev"
                if got else "定义里没有 dataset 字段")
         )
-    for key in ("features",):
-        if key not in doc or not doc[key]:
-            raise ValueError(f"View 缺少必需字段: {key}")
-        for feat in doc[key]:
-            if not is_property_code(str(feat)):
-                raise ValueError(f"非法 feature property_code: {feat!r}")
+    _feature_names(doc)
+    _feature_source_config(doc)
+    target = doc.get("target")
+    if target is not None and (not isinstance(target, str) or not is_property_code(target)):
+        raise VaultError("TFV-802", f"非法 target property_code: {target!r}")
     if "resolution" in doc and doc["resolution"] is not None:
         parse_time_resolution(str(doc["resolution"]))  # 非法即抛
     if "aggregation" in doc and doc["aggregation"] is not None:
         if doc["aggregation"] not in AGGREGATIONS:
             raise ValueError(f"聚合方式不在白名单: {doc['aggregation']!r}")
+
+
+def _feature_names(view: Mapping[str, Any]) -> list[str]:
+    features = view.get("features")
+    if not isinstance(features, (list, tuple)) or not features:
+        raise VaultError("TFV-802", "View features 必须是非空 property_code 列表")
+    if any(not isinstance(f, str) or not is_property_code(f) for f in features):
+        raise VaultError("TFV-802", f"非法 feature alias/property_code: {features!r}")
+    if len(set(features)) != len(features):
+        raise VaultError("TFV-802", "View features 不得重复")
+    reserved = {"object_id", "timestamp"}
+    if reserved.intersection(features) or (isinstance(view.get("target"), str) and view["target"] in reserved):
+        raise VaultError("TFV-802", "View features/target 不得使用保留列名 object_id 或 timestamp")
+    if view.get("target") in features:
+        raise VaultError("TFV-802", "View feature alias 不得等于 target，避免训练标签泄漏")
+    return list(features)
+
+
+def _feature_source_config(view: Mapping[str, Any]) -> Mapping[str, Any]:
+    features = _feature_names(view)
+    sources = view.get("feature_sources", {})
+    if not isinstance(sources, Mapping):
+        raise VaultError("TFV-802", "feature_sources 必须是 alias 到来源变量的 mapping")
+    unknown = set(sources) - set(features)
+    if unknown:
+        raise VaultError("TFV-802", f"feature_sources 包含非 feature alias: {list(unknown)!r}")
+    for alias, source in sources.items():
+        if isinstance(source, Mapping):
+            if not source or any(not isinstance(o, str) or not is_object_id(o) for o in source):
+                raise VaultError("TFV-802", f"feature_sources.{alias} 的目标对象 mapping 非法")
+            values = source.values()
+        else:
+            values = [source]
+        if any(not isinstance(v, str) or not is_variable_id(v) for v in values):
+            raise VaultError("TFV-802", f"feature_sources.{alias} 必须引用完整 source_object.property")
+    return sources
+
+
+def resolve_feature_sources(
+    view: Mapping[str, Any], object_ids: Sequence[str],
+) -> dict[str, dict[str, str]]:
+    """展开每个训练对象的输入绑定；未映射的 alias 使用该对象的同名属性。
+
+    这里只校验定义和标签隔离；来源是否存在及类型/单位一致性由
+    :func:`projected_view_variables` 结合当前 Vault revision 的元数据校验。
+    所有定义错误均抛出 ``VaultError(TFV-802)``。
+    """
+    features = _feature_names(view)
+    sources = _feature_source_config(view)
+    if isinstance(object_ids, (str, bytes)) or not isinstance(object_ids, Sequence):
+        raise VaultError("TFV-802", "解析 feature_sources 需要目标对象列表，不能传单个字符串")
+    ids = list(object_ids)
+    if not ids or any(not isinstance(o, str) or not is_object_id(o) for o in ids):
+        raise VaultError("TFV-802", "解析 feature_sources 需要有效的目标对象列表")
+    if len(set(ids)) != len(ids):
+        raise VaultError("TFV-802", "View 目标对象不得重复")
+    target = view.get("target")
+    if target is not None and (not isinstance(target, str) or not is_property_code(target)):
+        raise VaultError("TFV-802", f"非法 target property_code: {target!r}")
+    labels = {f"{obj}.{target}" for obj in ids} if target else set()
+    for alias, source in sources.items():
+        if isinstance(source, Mapping) and set(source) != set(ids):
+            raise VaultError(
+                "TFV-802", f"feature_sources.{alias} 必须完整且仅覆盖所有目标对象；"
+                f"缺少 {sorted(set(ids) - set(source))!r}，多余 {sorted(set(source) - set(ids))!r}",
+            )
+    resolved: dict[str, dict[str, str]] = {}
+    for obj in ids:
+        bindings: dict[str, str] = {}
+        for alias in features:
+            configured = sources.get(alias, f"{obj}.{alias}")
+            source = configured[obj] if isinstance(configured, Mapping) else configured
+            if source in labels:
+                raise VaultError("TFV-802", f"View 输入 {obj}.{alias} 引用了训练目标标签 {source}")
+            if source in bindings.values():
+                raise VaultError("TFV-802", f"View 对象 {obj} 的多个 feature alias 重复引用 {source}")
+            bindings[alias] = source
+        resolved[obj] = bindings
+    return resolved
+
+
+def _view_object_ids(
+    view: Mapping[str, Any], objects: Sequence[str] | Sequence[Mapping[str, Any]],
+) -> list[str]:
+    scope = view.get("scope") or {}
+    if not isinstance(scope, Mapping):
+        raise VaultError("TFV-803", "View scope 必须是 mapping")
+    scope_model = scope.get("object_model")
+    candidates = [
+        str(obj["object_id"]) if isinstance(obj, Mapping) else str(obj)
+        for obj in objects
+        if not isinstance(obj, Mapping) or not scope_model or obj.get("object_model_id") == scope_model
+    ]
+    explicit = view.get("objects")
+    if explicit is not None and (not isinstance(explicit, (list, tuple)) or any(not isinstance(obj, str) or not is_object_id(obj) for obj in explicit)):
+        raise VaultError("TFV-803", "View objects 必须是合法对象 ID 的列表")
+    requested = list(explicit or candidates)
+    if not requested or any(obj not in candidates for obj in requested):
+        raise VaultError("TFV-803", f"View 目标对象不存在或不属于 scope: {view.get('objects')!r}")
+    return requested
+
+
+def projected_view_variables(
+    variables: Sequence[Mapping[str, Any]] | Mapping[str, Mapping[str, Any]],
+    view: Mapping[str, Any],
+    objects: Sequence[str] | Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """返回 View 列的元数据，绑定实际来源并保留来源语义。
+
+    ``objects`` 是对象目录（完整记录可补全源/目标物模型 ID）；View 的
+    scope/objects 选择训练目标。每条记录的 variable_id/object_id/property_code
+    是目标对象下的输出 alias；source_variable_id/source_object_id/
+    source_property_code 标识实际来源，source_kind/derived_from 等字段原样保留。
+    target 和 filter 始终从目标对象读取；与 feature 同名的 filter 不覆盖输入元数据。
+    """
+    index = dict(variables) if isinstance(variables, Mapping) else {
+        str(row["variable_id"]): row for row in variables
+    }
+    object_ids = _view_object_ids(view, objects)
+    object_models = {
+        str(obj["object_id"]): obj.get("object_model_id")
+        for obj in objects if isinstance(obj, Mapping)
+    }
+    resolved = resolve_feature_sources(view, object_ids)
+    features = _feature_names(view)
+    target = view.get("target")
+    filters = view.get("filter") or {}
+    if not isinstance(filters, Mapping) or any(not isinstance(p, str) or not is_property_code(p) for p in filters):
+        raise VaultError("TFV-802", "View filter 必须引用目标对象的裸 property_code")
+    columns = features + ([target] if target else [])
+    signatures: dict[str, tuple[str, str]] = {}
+    projected: list[dict[str, Any]] = []
+    for obj in object_ids:
+        # Filter 即使与远端 feature alias 同名，也必须校验本地字段。
+        for prop in filters:
+            if f"{obj}.{prop}" not in index:
+                raise VaultError("TFV-802", f"View 过滤变量不存在: {obj}.{prop}")
+        for alias in columns + [p for p in filters if p not in columns]:
+            source = resolved[obj].get(alias, f"{obj}.{alias}")
+            if source not in index:
+                raise VaultError("TFV-802", f"View 来源变量在该数据版本中不存在: {source}")
+            original = index[source]
+            source_obj, source_prop = source.split(".", 1)
+            if original.get("object_id", source_obj) != source_obj or original.get("property_code", source_prop) != source_prop:
+                raise VaultError("TFV-802", f"View 来源变量元数据与 variable_id 不一致: {source}")
+            try:
+                unit = normalize_unit(original.get("unit"))
+            except ValueError as exc:
+                raise VaultError("TFV-802", f"View 来源变量单位非法: {source}: {exc}") from exc
+            dtype = original.get("dtype")
+            if dtype not in {"float", "integer", "boolean", "string"}:
+                raise VaultError("TFV-802", f"View 来源变量 dtype 非法: {source}: {dtype!r}")
+            signature = (unit, dtype)
+            if alias in columns and alias in signatures and signatures[alias] != signature:
+                raise VaultError("TFV-802", f"View 列 {alias} 跨目标对象的单位或 dtype 不一致: {source}")
+            signatures[alias] = signature
+            record = dict(original)
+            record.update(
+                variable_id=f"{obj}.{alias}", object_id=obj, property_code=alias, unit=unit,
+                source_variable_id=source, source_object_id=source_obj, source_property_code=source_prop,
+                source_object_model_id=object_models.get(source_obj) or original.get("object_model_id"),
+            )
+            if object_models.get(obj):
+                record["object_model_id"] = object_models[obj]
+            else:
+                record.pop("object_model_id", None)
+            projected.append(record)
+    return projected
 
 
 def view_hash(dataset_revision: str, view_definition: Mapping[str, Any]) -> str:
@@ -228,36 +396,39 @@ def _build_long_table(
     variables = {r["variable_id"]: r for r in vault.load_variables(ref)}
     objects = vault.load_objects(ref)
 
-    scope_model = (doc.get("scope") or {}).get("object_model")
-    if scope_model:
-        candidates = [o["object_id"] for o in objects
-                      if o["object_model_id"] == scope_model]
-    else:
-        candidates = [o["object_id"] for o in objects]
-    requested = [str(o) for o in doc.get("objects") or candidates]
-    object_ids = [o for o in requested if o in candidates]
-    if not object_ids:
-        raise VaultError("TFV-803", f"View 范围内无对象: {doc.get('objects')!r}")
+    object_ids = _view_object_ids(doc, objects)
+    bindings = resolve_feature_sources(doc, object_ids)
+    projected = {
+        row["variable_id"]: row
+        for row in projected_view_variables(variables, doc, objects)
+    }
 
     features = [str(f) for f in doc["features"]]
     target = str(doc["target"]) if doc.get("target") else None
     needed = features + ([target] if target else [])
     filters = {str(k): v for k, v in (doc.get("filter") or {}).items()}
-    needed_with_filter = sorted(set(needed) | set(filters))
-
-    # TFV-802：特征/过滤字段在该数据版本中不存在
+    # 来源变量必须同时有元数据和当前 revision 的实际宽表列。
+    source_columns = set(data.column_names)
     for obj in object_ids:
-        for prop in needed_with_filter:
-            if f"{obj}.{prop}" not in variables:
+        required = set(bindings[obj].values()) | {f"{obj}.{p}" for p in filters}
+        if target:
+            required.add(f"{obj}.{target}")
+        for source in required:
+            if source not in source_columns:
                 raise VaultError(
                     "TFV-802",
-                    f"View 请求的变量在该数据版本中不存在: {obj}.{prop}",
+                    f"View 来源变量在该数据版本的宽表中不存在: {source}",
                 )
 
     resolution = str(doc["resolution"]) if doc.get("resolution") else None
     default_agg = str(doc.get("aggregation") or "mean")
-    base_ts = data.column("timestamp").to_pylist()
-    base_ts_us = [int(t.timestamp() * _US) for t in base_ts]
+    base_ts_us = data.column("timestamp").cast(pa.timestamp("us", tz="UTC")).cast(pa.int64()).to_pylist()
+    source_values: dict[str, list[Any]] = {}
+
+    def values(source: str) -> list[Any]:
+        if source not in source_values:
+            source_values[source] = data.column(source).to_pylist()
+        return source_values[source]
 
     out_object: list[str] = []
     out_ts_us: list[int] = []
@@ -265,9 +436,9 @@ def _build_long_table(
 
     for obj in object_ids:
         # 过滤（如 status_run == true）
-        keep_mask = [True] * len(base_ts)
+        keep_mask = [True] * len(base_ts_us)
         for prop, expected in filters.items():
-            col = data.column(f"{obj}.{prop}").to_pylist()
+            col = values(f"{obj}.{prop}")
             for i, v in enumerate(col):
                 if v is None or v != expected:
                     keep_mask[i] = False
@@ -276,11 +447,12 @@ def _build_long_table(
         series: dict[str, dict[int, Any]] = {}
         axis: set[int] = set()
         for prop in needed:
-            col = data.column(f"{obj}.{prop}").to_pylist()
+            source = bindings[obj].get(prop, f"{obj}.{prop}")
+            col = values(source)
             vals = [v for v, k in zip(col, keep_mask) if k]
             if resolution:
                 window_us = parse_time_resolution(resolution) * _US
-                agg = variables[f"{obj}.{prop}"].get("aggregation") or default_agg
+                agg = variables[source].get("aggregation") or default_agg
                 min_count = _min_count(doc, base_ts_us, window_us)
                 ts_out, vals_out = resample_window(
                     obj_ts, vals, window_us, min_count, agg
@@ -299,17 +471,12 @@ def _build_long_table(
     if not out_object:
         raise VaultError("TFV-803", "View 过滤后无样本")
 
-    from datetime import datetime, timezone
-
     arrays = {
         "object_id": pa.array(out_object, type=pa.string()),
-        "timestamp": pa.array(
-            [datetime.fromtimestamp(t / _US, tz=timezone.utc) for t in out_ts_us],
-            type=pa.timestamp("us", tz="UTC"),
-        ),
+        "timestamp": pa.array(out_ts_us, type=pa.timestamp("us", tz="UTC")),
     }
     for prop in needed:
-        dtype = variables[f"{object_ids[0]}.{prop}"]["dtype"]
+        dtype = projected[f"{object_ids[0]}.{prop}"]["dtype"]
         arrays[prop] = pa.array(out_cols[prop], type=_arrow_type(dtype))
     return pa.table(arrays)
 

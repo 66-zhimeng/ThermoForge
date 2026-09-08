@@ -338,6 +338,16 @@ object_model_compat: ">=1.0,<2.0"   # [草案] 建议新增字段
 | TFM-1006 | `VERSION_CONFLICT` | 同版本号内容发生变化 | ERROR |
 | TFM-1007 | `ROLLBACK_TARGET_MISSING` | 无可回滚的上一生产版本 | ERROR |
 
+### 7.10 HTTP 历史数据接入 `TFAPI-00x`
+
+| 错误码 | 名称 | 触发条件 | 级别 |
+|---|---|---|---|
+| TFAPI-001 | `API_CONFIG_INVALID` | 数据源地址、时间范围或点位映射无效 | ERROR |
+| TFAPI-002 | `API_RESPONSE_INVALID` | 网络请求失败、点位查询失败或响应违反接口契约 | ERROR |
+| TFAPI-003 | `API_HISTORY_INCOMPLETE` | 历史截断无法恢复、时间戳冲突或超过完整导入上限 | ERROR |
+| TFAPI-004 | `API_QUALITY_NOT_GOOD` | 非 GOOD 质量历史点置空，原始值保留在来源快照 | WARN |
+| TFAPI-005 | `API_HISTORY_EMPTY` | 所选点位没有有效历史数据 | ERROR |
+
 ## 8. 待决策
 
 以下条目影响实现但尚未定稿，建议在 Phase 0 结束前明确：

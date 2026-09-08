@@ -61,7 +61,7 @@ def _quick_ask(configured: bool) -> None:
     """侧栏快捷提问：任何页面上都能直接问，问完自动切到「AI 助手」。"""
     with st.form("sidebar_ask", clear_on_submit=True, border=False):
         question = st.text_input(
-            "问 AI", placeholder="哪次实验最好？为什么？",
+            "问 AI", placeholder="查询活动 API 的实时值",
             label_visibility="collapsed", disabled=not configured)
         submitted = st.form_submit_button("🤖 问一下", width="stretch",
                                           disabled=not configured)

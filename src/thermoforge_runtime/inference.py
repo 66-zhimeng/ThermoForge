@@ -28,6 +28,7 @@ from thermoforge_core.timeutil import parse_time_resolution, parse_timestamp
 from .artifact import load_model_artifact
 from .binding import DeploymentBinding
 from .package import load_constraints, load_signature, verify_package
+from .input_mapping import load_input_mapping, restore_binding
 
 LATENCY_WARMUP = 100  # §9.3 [草案]
 LATENCY_SAMPLES = 1000
@@ -93,6 +94,7 @@ class InferenceSession:
         package_dir: str | Path,
         *,
         binding: DeploymentBinding | None = None,
+        object_id: str | None = None,
         on_range_event: Callable[[dict[str, Any]], None] | None = None,
         late_tolerance_seconds: float | None = None,
         verify: bool = True,
@@ -107,7 +109,9 @@ class InferenceSession:
             raise ValueError("history_required 必须声明 window（§9.1）")
         self.constraints = load_constraints(self.package_dir)
         self.model = load_model_artifact(self.package_dir / "artifact")
-        self.binding = binding
+        self.input_mapping = load_input_mapping(
+            self.package_dir, [p.property_code for p in self.signature.inputs])
+        self.binding = restore_binding(self.input_mapping, binding=binding, object_id=object_id)
         self.on_range_event = on_range_event
         self.late_tolerance_seconds = late_tolerance_seconds
 
@@ -186,6 +190,9 @@ class InferenceSession:
 
         row = pd.DataFrame([{f: _as_float(props.get(f))
                              for f in self._feature_order}])
+        if self.binding is not None:
+            row["object_id"] = self.binding.object_id
+        row["timestamp"] = ts
         start = time.perf_counter()
         preds = np.asarray(self.model.predict(row), dtype=np.float64)
         latency_ms = (time.perf_counter() - start) * 1000.0

@@ -272,6 +272,40 @@ filter:
 
 该映射由契约引擎生成，不允许 Agent 自行重命名字段。
 
+### 7.1 跨实例训练输入
+
+`objects` 只列预测目标设备。冷水机模型可通过 `feature_sources` 显式使用总管、
+环境或其他实例的输入；`features` 仍是模型列名，原始点位 ID 保持不变：
+
+```yaml
+dataset: ALGO_MIXED_2025@rev_0001
+scope: {object_model: chiller.v2}
+objects: [ch_01, ch_02]
+features: [condenser_return_t, chw_supply_temp, cw_supply_temp]
+feature_sources:
+  chw_supply_temp: chw_01.t_supply
+  cw_supply_temp:
+    ch_01: cw_01.t_supply
+    ch_02: cw_02.t_supply
+target: power
+filter: {status_run: true}
+```
+
+上述映射仅展示语法，实际总管关系需根据现场拓扑选择。没有映射的输入从目标设备
+自身读取；`target` 和 `filter` 也始终从目标设备读取。逐目标映射必须完整覆盖所选
+目标设备，同一目标的不同输入不能重复引用同一点位。
+
+所有来源必须已导入同一不可变 revision，先按原始时间戳精确关联；缺值保留为空，
+不自动回填、插值或替换点位。显式重采样沿用源点的聚合语义。不同目标共用一个
+输入列时，来源单位和 dtype 必须一致。来源映射参与 View 哈希，源点的
+`source_kind`、派生依赖和物模型元数据保留在投影记录中。
+
+Research Goal 的 `candidate_inputs` 必须列出实际外部源点，例如
+`chw_01.t_supply`、`cw_01.t_supply`、`cw_02.t_supply`；裸属性只授权目标实例自身
+的属性。别名不能扩大白名单，也不能绕过派生量或目标标签泄漏检查。
+
+参见 [API 数据源接入](./algo-data-source.md) 的多物模型导入步骤。
+
 ## 8. 数据质量报告
 
 导入后至少输出：

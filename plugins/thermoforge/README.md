@@ -2,6 +2,10 @@
 
 这个插件是独立 ThermoForge 软件的操作入口，提供 `tf_v2_*` MCP 工具与 `thermoforge-control` 技能。软件负责后台研究、六个 Codex 实例、实验队列和报告；插件关闭后，后台服务仍按已授权配置运行。
 
+插件也提供 `tf_datasource_status/instances/values/history/result` 只读工具。AI 可直接查询
+工作区活动 API 的点位、当前值和原始历史，并分页复查证据；接口失败不会回退到旧数据。
+活动源与网页、CLI 共用 `research/data_sources/active.json`。查询数据无需先启动研究运行。
+
 ## 本地准备
 
 软件目录需要已经完成 `uv sync`，Codex 由软件自身检查安装与认证。插件引导脚本只使用 Python 标准库，要求 `python` 可从 PATH 启动；真正的 MCP 运行在软件的 `.venv` 中。

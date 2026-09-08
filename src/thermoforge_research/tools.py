@@ -28,15 +28,19 @@ import math
 import os
 import tempfile
 from datetime import datetime, timezone
+from itertools import islice
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
+from uuid import uuid4
 
 import pandas as pd
 from pydantic import ValidationError
 
+from thermoforge_core.canonical import canonical_hash
 from thermoforge_core.contracts.experiment import Experiment
 from thermoforge_core.contracts.research_goal import ResearchGoal
 from thermoforge_core.timeutil import parse_timestamp
+from thermoforge_data import algo_api, algo_query
 from thermoforge_data.derive import (
     DeriveError,
     DeriveRule,
@@ -63,6 +67,7 @@ from thermoforge_data.preprocess import (
 from thermoforge_data.vault import DataVault, VaultError
 from thermoforge_data.views import (
     materialize_view,
+    resolve_feature_sources,
     validate_view_definition,
     view_hash,
 )
@@ -80,6 +85,7 @@ from thermoforge_runtime.package import boundary_rows, build_model_package
 from thermoforge_runtime.registry import ModelRegistry
 
 from .errors import ResearchError
+from .datasource import activate_source, active_source_path, load_active_source
 from . import litsearch
 from . import usage
 from .model_lab import (
@@ -89,8 +95,8 @@ from .model_lab import (
     scan_source,
     validate_module,
 )
-from .modelability import ModelabilityConfig, build_modelability_report
-from .whitelist import check_candidate_inputs, check_view_within_whitelist
+from .modelability import ModelabilityConfig, ProjectedViewVault, build_modelability_report
+from .whitelist import check_candidate_inputs, check_view_within_whitelist, default_training_view
 
 QUERY_AGGREGATIONS = ("count", "missing", "mean", "min", "max", "std")
 
@@ -202,6 +208,407 @@ def _read_json(path: Path) -> Any:
 
 
 # ---------------------------------------------------------------- 数据工具
+
+
+def _datasource_options(
+    ctx: ToolContext, base_url: str | None, timeout: float | None,
+) -> tuple[str, float]:
+    if base_url is None:
+        active = load_active_source(ctx.research_root)
+        return active["base_url"], active["timeout"] if timeout is None else timeout
+    return base_url, 30 if timeout is None else timeout
+
+
+def _datasource_inputs(inputs: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep query inputs bounded inline; the query artifact retains the complete list."""
+    bounded = dict(inputs)
+    items = bounded.get("items")
+    if isinstance(items, (list, tuple)) and len(items) > 20:
+        bounded["items"] = list(items[:20])
+        bounded["items_count"] = len(items)
+        bounded["items_truncated"] = True
+    return bounded
+
+
+def _datasource_error(ctx: ToolContext, tool: str, exc: Exception,
+                      inputs: Mapping[str, Any]) -> dict[str, Any]:
+    code = getattr(exc, "code", None) or type(exc).__name__
+    return _finish(ctx, make_envelope(
+        tool, ok=False, status="FAILED", inputs=_datasource_inputs(inputs),
+        summary={"error": str(exc), "source_type": "algo_api",
+                 "base_url": inputs.get("base_url"), "fallback_to_vault": False,
+                 "queried_at": datetime.now(timezone.utc).isoformat(),
+                 "read_mode": "live_api"},
+        diagnostics=[{"code": code, "level": "ERROR", "count": 1,
+                      "message": str(exc)[:500]}],
+    ))
+
+
+def _datasource_rows(payload: Mapping[str, Any]):
+    if "instances" in payload:
+        capabilities = {model["identifier"]: model.get("properties", [])
+                        for model in payload.get("capabilities", [])}
+        for model, instances in payload["instances"].items():
+            if not instances:
+                yield {"record_type": "empty_model", "thing_model": model,
+                       "instances": [], "capabilities": capabilities.get(model, [])}
+                continue
+            for instance in instances:
+                for prop in capabilities.get(model) or [None]:
+                    yield {"thing_model": model, "instance_id": instance,
+                           "thing_property": prop.get("identifier") if prop else None,
+                           "capability": prop}
+        return
+    for series in payload.get("series", []):
+        if "points" not in series:
+            yield dict(series)
+            continue
+        identity = {key: series[key] for key in
+                    ("thing_model", "instance_id", "thing_property")}
+        if not series["points"]:
+            yield {**identity, "record_type": "empty_series", "points": [],
+                   "point_count": 0}
+            continue
+        for point in series["points"]:
+            yield {**identity, **point}
+
+
+def _datasource_row_count(payload: Mapping[str, Any]) -> int:
+    if "instances" in payload:
+        capabilities = {model["identifier"]: len(model.get("properties", []))
+                        for model in payload.get("capabilities", [])}
+        return sum(len(instances) * max(1, capabilities.get(model, 0)) if instances else 1
+                   for model, instances in payload["instances"].items())
+    return sum(max(1, len(series["points"])) if "points" in series else 1
+               for series in payload.get("series", []))
+
+
+def _datasource_page(payload: Mapping[str, Any], *, offset: int, limit: int) -> dict[str, Any]:
+    total = _datasource_row_count(payload)
+    rows = list(islice(_datasource_rows(payload), offset, offset + limit))
+    return {
+        "rows": rows, "total_rows": total, "returned_rows": len(rows),
+        "offset": offset,
+        "next_offset": offset + len(rows) if offset + len(rows) < total else None,
+    }
+
+
+def _finish_datasource_page(ctx: ToolContext, env: dict[str, Any]) -> dict[str, Any]:
+    """Keep the row cursor accurate when byte limits require fewer than 200 rows."""
+    summary = env["summary"]
+    rows = summary.get("rows")
+    if isinstance(rows, list):
+        while len(rows) > 1 and len(json.dumps(env, ensure_ascii=False).encode("utf-8")) > 32768:
+            rows = rows[:max(1, len(rows) // 2)]
+            summary["rows"] = rows
+            summary["returned_rows"] = len(rows)
+            next_offset = summary["offset"] + len(rows)
+            summary["next_offset"] = next_offset if next_offset < summary["total_rows"] else None
+        env["truncated"] = summary["next_offset"] is not None
+    return _finish(ctx, env)
+
+
+def _store_datasource_query(
+    ctx: ToolContext, tool: str, inputs: Mapping[str, Any], payload: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Save complete live evidence once, then expose a bounded first page and cursor."""
+    query_id = "APIQ-" + uuid4().hex
+    summary = {**payload, "source_type": "algo_api", "query_id": query_id,
+               "fallback_to_vault": False, "read_mode": "live_api"}
+    full = make_envelope(tool, id=query_id, status="OK", inputs=inputs, summary=summary)
+    folder = ctx.artifacts_root / "data_sources"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{query_id}.json"
+    fd, temporary = tempfile.mkstemp(dir=folder, prefix=".query_", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fp:
+            json.dump(full, fp, ensure_ascii=False, allow_nan=False)
+            fp.write("\n")
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+    artifacts = [_artifact(path, "source_query"), _artifact(path, "full_response")]
+    if "instances" in summary:
+        summary["total_rows"] = _datasource_row_count(summary)
+    else:
+        summary = {key: value for key, value in summary.items() if key != "series"}
+        summary.update(_datasource_page(payload, offset=0, limit=SAMPLE_MAX_ROWS))
+        summary["series_count"] = len(payload.get("series", []))
+    env = make_envelope(tool, id=query_id, status="OK", inputs=_datasource_inputs(inputs),
+                        summary=summary, artifacts=artifacts)
+    env["truncated"] = summary.get("next_offset") is not None
+    return _finish_datasource_page(ctx, env)
+
+
+def tf_datasource_status(ctx: ToolContext) -> dict[str, Any]:
+    """读取工作区活动 API 数据源配置；仅访问本地配置，不查询网络或 Vault。"""
+    tool = "tf_datasource_status"
+    try:
+        active = load_active_source(ctx.research_root)
+    except (algo_api.AlgoApiError, OSError) as exc:
+        return _datasource_error(ctx, tool, exc, {})
+    path = active_source_path(ctx.research_root)
+    return _finish(ctx, make_envelope(
+        tool, id="active:algo_api", status="ACTIVE" if active["configured"] else "DEFAULT",
+        summary={"active_source": active, "config_path": str(path),
+                 "mode": "live_api", "fallback_to_vault": False},
+        artifacts=[_artifact(path, "active_source")] if path.exists() else [],
+    ))
+
+
+def tf_datasource_activate(
+    ctx: ToolContext,
+    *,
+    base_url: str = algo_api.DEFAULT_BASE_URL,
+    timeout: float = 30,
+) -> dict[str, Any]:
+    """实时验证 API 实例与能力后，将其设为工作区活动数据源；不导入数据或启动研究。
+    后续 tf_datasource_instances/values/history 默认使用此地址，失败不回退 Vault。
+    """
+    tool = "tf_datasource_activate"
+    inputs = {"base_url": base_url, "timeout": timeout}
+    try:
+        payload = algo_query.query_instances(base_url, timeout=timeout)
+        evidence = _store_datasource_query(ctx, tool, inputs, payload)
+        active = activate_source(ctx.research_root, base_url=payload["base_url"],
+                                 timeout=timeout, actor=ctx.actor)
+    except (algo_api.AlgoApiError, ValueError, TypeError, KeyError, OSError) as exc:
+        return _datasource_error(ctx, tool, exc, inputs)
+    path = active_source_path(ctx.research_root)
+    return _finish(ctx, make_envelope(
+        tool, id="active:algo_api", status="ACTIVE", inputs=inputs,
+        summary={"active_source": active, "config_path": str(path), "mode": "live_api",
+                 "fallback_to_vault": False, "query_id": evidence["id"],
+                 "verified_at": payload["queried_at"],
+                 "models": len(payload["instances"]),
+                 "count": sum(len(items) for items in payload["instances"].values())},
+        artifacts=[_artifact(path, "active_source"), *evidence["artifacts"]],
+    ))
+
+
+def tf_datasource_values(
+    ctx: ToolContext,
+    items: Sequence[Mapping[str, Any]],
+    *,
+    base_url: str | None = None,
+    timeout: float | None = None,
+) -> dict[str, Any]:
+    """从活动 API 实时读取当前测点值，不读取或回退到 Vault。items 每项包含
+    thing_model、instance_id、thing_property；先用 tf_datasource_instances 核实。
+    原始值、空值、时间戳均保留，summary.rows 最多 200 行；其余用返回的 query_id
+    调 tf_datasource_result 分页读取，本次请求的完整证据保存在 full_response artifact。
+    """
+    tool = "tf_datasource_values"
+    inputs = {"base_url": base_url, "timeout": timeout, "items": items}
+    try:
+        base_url, timeout = _datasource_options(ctx, base_url, timeout)
+        inputs.update(base_url=base_url, timeout=timeout)
+        payload = algo_query.query_values(base_url, items, timeout=timeout)
+        return _store_datasource_query(ctx, tool, inputs, payload)
+    except (algo_api.AlgoApiError, ValueError, TypeError, OSError) as exc:
+        return _datasource_error(ctx, tool, exc, inputs)
+
+
+def tf_datasource_history(
+    ctx: ToolContext,
+    items: Sequence[Mapping[str, Any]],
+    start: str,
+    end: str,
+    *,
+    base_url: str | None = None,
+    timeout: float | None = None,
+    chunk_seconds: int = 86400,
+) -> dict[str, Any]:
+    """直接查询活动 API 的原始历史数据，不查询或回退 Vault。items 每项包含
+    thing_model、instance_id、thing_property；start/end 为带时区 ISO 时间。
+    保留原始值、null 与 qual，不插值或清洗。summary.rows 最多 200 行，返回 query_id
+    和 next_offset，用 tf_datasource_result 验证剩余数据；本工具不创建训练数据集。
+    """
+    tool = "tf_datasource_history"
+    inputs = {"base_url": base_url, "timeout": timeout, "items": items,
+              "start": start, "end": end, "chunk_seconds": chunk_seconds}
+    try:
+        base_url, timeout = _datasource_options(ctx, base_url, timeout)
+        inputs.update(base_url=base_url, timeout=timeout)
+        payload = algo_query.query_history(base_url, items, start, end,
+                                           timeout=timeout, chunk_seconds=chunk_seconds)
+        return _store_datasource_query(ctx, tool, inputs, payload)
+    except (algo_api.AlgoApiError, ValueError, TypeError, OSError) as exc:
+        return _datasource_error(ctx, tool, exc, inputs)
+
+
+def tf_datasource_result(
+    ctx: ToolContext,
+    query_id: str,
+    *,
+    offset: int = 0,
+    limit: int = 200,
+) -> dict[str, Any]:
+    """按 query_id 分页读取先前一次真实 API 查询的完整证据；不会重新联网。
+    query_id 来自 tf_datasource_instances/values/history；offset 从 0 开始，limit
+    最多 200。历史行保留 thing_model/instance_id/thing_property/ts/val/qual。
+    这是显式证据读取，不能当作新鲜实时值或用于实时请求失败后的自动回退。
+    """
+    tool = "tf_datasource_result"
+    inputs = {"query_id": query_id, "offset": offset, "limit": limit}
+    try:
+        if (not isinstance(query_id, str) or len(query_id) != 37
+                or not query_id.startswith("APIQ-")
+                or any(c not in "0123456789abcdef" for c in query_id[5:])):
+            raise algo_api.AlgoApiError("query_id 无效，请使用实时查询返回的 APIQ- 标识")
+        if (isinstance(offset, bool) or not isinstance(offset, int) or offset < 0
+                or isinstance(limit, bool) or not isinstance(limit, int) or limit < 1):
+            raise algo_api.AlgoApiError("offset 必须为非负整数，limit 必须为正整数")
+        path = ctx.artifacts_root / "data_sources" / f"{query_id}.json"
+        full = _read_json(path)
+        if full.get("id") != query_id or full.get("ok") is not True:
+            raise algo_api.AlgoApiError("查询证据无效")
+        payload = full["summary"]
+        summary = {key: payload[key] for key in
+                   ("base_url", "endpoint", "queried_at", "start", "end", "complete")
+                   if key in payload}
+        summary.update(_datasource_page(payload, offset=offset, limit=min(limit, SAMPLE_MAX_ROWS)))
+        summary.update(query_id=query_id, source_type="algo_api", fallback_to_vault=False,
+                       read_mode="query_artifact")
+        env = make_envelope(tool, id=query_id, status="OK", inputs=inputs,
+                            summary=summary, artifacts=[_artifact(path, "full_response")])
+        env["truncated"] = summary["next_offset"] is not None
+        return _finish_datasource_page(ctx, env)
+    except (algo_api.AlgoApiError, ValueError, TypeError, KeyError, OSError) as exc:
+        env = _datasource_error(ctx, tool, exc, inputs)
+        env["summary"]["read_mode"] = "query_artifact"
+        return env
+
+
+def tf_datasource_instances(
+    ctx: ToolContext,
+    *,
+    base_url: str | None = None,
+    timeout: float | None = None,
+) -> dict[str, Any]:
+    """读取算法数据源的实例与属性能力，供训练数据显式映射。
+    summary.instances 为物模型到实例 ID 列表，summary.capabilities 包含物模型
+    identifier 及 properties（identifier/name/dataType/unit）。不指定 base_url 时使用
+    活动 API 地址；每次实时联网，失败不回退 Vault。完整结果可用 query_id 分页读取。
+    """
+    tool = "tf_datasource_instances"
+    inputs = {"base_url": base_url, "timeout": timeout}
+    try:
+        base_url, timeout = _datasource_options(ctx, base_url, timeout)
+        inputs.update(base_url=base_url, timeout=timeout)
+        client = algo_api.AlgoApiClient(base_url, timeout=timeout)
+        instances = client.instances()
+        capabilities = client.capabilities()
+        return _store_datasource_query(ctx, tool, inputs, {
+            "source": "algo_api", "base_url": client.base_url,
+            "endpoint": "/api/algo/instances",
+            "queried_at": datetime.now(timezone.utc).isoformat(), "request_count": 2,
+            "instances": instances, "capabilities": capabilities,
+            "models": len(instances),
+            "count": sum(len(items) for items in instances.values()),
+        })
+    except (algo_api.AlgoApiError, ValueError, TypeError, OSError) as exc:
+        return _datasource_error(ctx, tool, exc, inputs)
+
+
+def tf_dataset_import_api(
+    ctx: ToolContext,
+    config: Mapping[str, Any],
+) -> dict[str, Any]:
+    """按显式映射导入算法原始历史训练数据。config 必填 dataset_id、site_id、
+    start/end（带时区 ISO 时间）及 variables 列表；每项必填 thing_model、
+    instance_id、thing_property、object_model_id、property_code、source_kind
+    （须用户确认 measured/derived/estimated/manual）。base_url 省略时使用工作区
+    活动 API 地址（未配置时为 http://172.16.2.13:18080）；interval_seconds 默认 900，
+    仅声明原始采样周期。
+    远端未声明单位时可用 source_unit 明确源单位，须与 TFOM 一致。
+    先用 tf_datasource_instances 核对实例和属性，成功后返回 dataset_id@rev_NNNN。
+    """
+    tool = "tf_dataset_import_api"
+    inputs = {"config": config}
+    try:
+        effective_config = {
+            "interval_seconds": 900,
+            **config,
+        }
+        if "base_url" not in effective_config:
+            active = load_active_source(ctx.research_root)
+            effective_config["base_url"] = active["base_url"]
+            effective_config.setdefault("timeout", active["timeout"])
+        with tempfile.TemporaryDirectory(prefix="thermoforge_algo_") as tmp:
+            source_path = Path(tmp) / "algo-api.json"
+            result = algo_api.import_algo_history(
+                effective_config, registry=ctx.tfom_registry,
+                source_path=source_path,
+            )
+            diagnostics = diagnostic_dicts(result.diagnostics)
+            if not result.ok:
+                return _finish(ctx, make_envelope(
+                    tool, ok=False, status="FAILED", inputs=inputs,
+                    summary={"error": "存在 ERROR 级诊断，未写入 vault"},
+                    diagnostics=diagnostics,
+                ))
+            lineage = {
+                "source_type": "algo_api",
+                "base_url": algo_api.AlgoApiClient(
+                    effective_config["base_url"]).base_url,
+                "endpoints": ["/api/algo/instances", "/api/capability",
+                              "/api/algo/history"],
+                "time_range": [effective_config["start"], effective_config["end"]],
+                "interval_seconds": effective_config["interval_seconds"],
+                "mapping": effective_config["variables"],
+            }
+            assert result.dataset is not None
+            import_identity = canonical_hash({
+                "source_type": "algo_api",
+                "base_url": lineage["base_url"],
+                "mapping": list(effective_config["variables"]),
+                "dataset": result.dataset.model_dump(mode="json"),
+                "interval_seconds": effective_config["interval_seconds"],
+            }, set_fields={"mapping", "objects", "variables", "parameters",
+                           "relations", "bindings"})
+            ref = ctx.vault.store(
+                result, source_path=source_path, lineage=lineage,
+                import_identity=import_identity,
+            )
+    except (algo_api.AlgoApiError, ValueError, TypeError, KeyError,
+            OSError, VaultError) as exc:
+        return _error_envelope(ctx, tool, exc, inputs=inputs)
+    rev = _rev_dir(ctx, ref)
+    table = result.table
+    assert table is not None and result.dataset is not None
+    ts = table.column("timestamp").to_pylist()
+    has_warn = any(d["level"] in ("WARN", "REJECT") for d in diagnostics)
+    artifacts = [
+        _artifact(rev / "quality.json", "quality_report"),
+        _artifact(rev / "profile.json", "profile"),
+        _artifact(rev / "manifest.json", "manifest"),
+        _artifact(rev / "lineage.json", "lineage"),
+    ]
+    stored_source = rev / "source" / "algo-api.json"
+    if stored_source.exists():
+        artifacts.append(_artifact(stored_source, "source_snapshot"))
+    return _finish(ctx, make_envelope(
+        tool, ok=True, id=ref,
+        status="IMPORTED_WITH_WARNINGS" if has_warn else "IMPORTED",
+        inputs={**inputs, "importer_version": result.importer_version},
+        summary={
+            "dataset_ref": ref,
+            "source_type": "algo_api",
+            "base_url": lineage["base_url"],
+            "rows": table.num_rows,
+            "variables": len(result.dataset.variables),
+            "objects": len(result.dataset.objects),
+            "time_range": [ts[0].isoformat() if ts else None,
+                           ts[-1].isoformat() if ts else None],
+            "degradations": list(result.degradations),
+        },
+        diagnostics=diagnostics, artifacts=artifacts,
+    ))
 
 
 def tf_dataset_import(
@@ -663,6 +1070,37 @@ def tf_dataset_compare(ctx: ToolContext, ref_a: str, ref_b: str) -> dict[str, An
 # ---------------------------------------------------------------- 研究工具
 
 
+def _authorized_modeling_view(
+    ctx: ToolContext, ref: str, view: Mapping[str, Any], goal: Mapping[str, Any],
+    *, holdout_objects: Sequence[str] = (),
+) -> tuple[dict[str, Any], dict[str, dict[str, str]]]:
+    """Resolve target scope and authorize actual source variables before training."""
+    doc = dict(view)
+    validate_view_definition(doc)
+    if doc["dataset"] != ref:
+        raise ValueError("View 的数据版本与 dataset_ref 不一致")
+    objects = ctx.vault.load_objects(ref)
+    model = goal.get("object_model") or (doc.get("scope") or {}).get("object_model")
+    candidates = [str(o["object_id"]) for o in objects
+                  if not model or o["object_model_id"] == model]
+    doc["objects"] = list(doc.get("objects") or candidates)
+    if not doc["objects"] or not set(doc["objects"]) <= set(candidates) or (
+        model and (doc.get("scope") or {}).get("object_model", model) != model
+    ):
+        raise ValueError("View 目标对象必须属于 Research Goal 的 object_model")
+    sources = resolve_feature_sources(doc, doc["objects"])
+    violations = check_view_within_whitelist(
+        features=doc["features"], view_target=doc.get("target"),
+        view_objects=doc["objects"], candidate_inputs=goal.get("candidate_inputs") or [],
+        goal_target=str(goal.get("target") or ""), feature_sources=sources,
+        variables=ctx.vault.load_variables(ref), objects=objects, registry=ctx.tfom_registry,
+        holdout_objects=holdout_objects,
+    )
+    if violations:
+        raise ValueError("DD-16 白名单校验失败: " + "; ".join(violations))
+    return doc, sources
+
+
 def tf_dataset_modelability(
     ctx: ToolContext,
     ref: str,
@@ -672,11 +1110,13 @@ def tf_dataset_modelability(
     candidate_inputs: Sequence[str] | None = None,
     object_model: str | None = None,
     same_origin_corr: float | None = None,
+    view_id: str | None = None,
 ) -> dict[str, Any]:
     """可建模性报告（G3 语义层检查）。FAIL = 存在 blocker，不得进入建模。
 
     target/candidate_inputs 可由 `goal_id` 从账本中的 Research Goal 定义
-    读取；完整报告始终落 artifact，信封只带摘要（§11）。
+    读取；view_id 可选择包含跨实例 feature_sources 的实际训练视图。
+    完整报告始终落 artifact，信封只带摘要（§11）。
 
     `same_origin_corr` 覆盖同源阻断阈值（默认 0.98，implementation-notes §14
     写明是待标定的参考值）。**只在能说清「高相关是物理耦合而非同源」时才动**：
@@ -686,6 +1126,7 @@ def tf_dataset_modelability(
     """
     tool = "tf_dataset_modelability"
     try:
+        definition: dict[str, Any] = {}
         if goal_id is not None:
             goal = ctx.ledger.get(goal_id)
             definition = goal.get("definition") or {}
@@ -697,18 +1138,40 @@ def tf_dataset_modelability(
             raise ValueError("必须提供 goal_id 或显式 target + candidate_inputs")
         config = (ModelabilityConfig(same_origin_corr=float(same_origin_corr))
                   if same_origin_corr is not None else None)
+        view = None
+        if view_id:
+            view = ctx.ledger.get(view_id).get("definition") or {}
+        elif definition:
+            default_view = default_training_view(ref, definition, ctx.vault.load_objects(ref))
+            if default_view.get("feature_sources"):
+                view = default_view
+        source_kwargs: dict[str, Any] = {}
+        report_vault = ctx.vault
+        if view is not None:
+            view_goal = definition or {"target": target, "candidate_inputs": candidate_inputs,
+                                       "object_model": object_model}
+            view, sources = _authorized_modeling_view(ctx, ref, view, view_goal)
+            materialized = materialize_view(ctx.vault, view, ctx.view_cache_root)
+            report_vault = ProjectedViewVault(ctx.vault, ref, view, materialized.table)
+            candidate_inputs = view["features"]
+            source_kwargs = {"feature_sources": sources,
+                             "source_variables": report_vault.source_variables,
+                             "source_objects": report_vault.source_objects}
         report = build_modelability_report(
-            ctx.vault, ref, target=str(target),
+            report_vault, ref, target=str(target),
             candidate_inputs=[str(c) for c in candidate_inputs],
             object_model=object_model, registry=ctx.tfom_registry,
-            config=config,
+            config=config, **source_kwargs,
         )
+        if view is not None:
+            report.update(view_definition=view, view_hash=materialized.view_hash)
     except (VaultError, KeyError, ValueError) as exc:
         return _error_envelope(ctx, tool, exc, inputs={"ref": ref,
-                                                       "goal_id": goal_id})
+                                                       "goal_id": goal_id, "view_id": view_id})
     out_dir = ctx.artifacts_root / "modelability"
     out_dir.mkdir(parents=True, exist_ok=True)
-    artifact_path = out_dir / f"{ref.replace('@', '_').replace('/', '_')}-modelability.json"
+    suffix = f"-{report['view_hash'][:16]}" if report.get("view_hash") else ""
+    artifact_path = out_dir / f"{ref.replace('@', '_').replace('/', '_')}{suffix}-modelability.json"
     fd, tmp = tempfile.mkstemp(dir=out_dir, prefix=".tmp_", suffix=".json")
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fp:
         json.dump(report, fp, ensure_ascii=False, sort_keys=True, indent=2)
@@ -717,7 +1180,7 @@ def tf_dataset_modelability(
     ok = report["verdict"] == "PASS"
     return _finish(ctx, make_envelope(
         tool, ok=ok, id=ref, status=report["verdict"],
-        inputs={"ref": ref, "goal_id": goal_id, "target": report["target"]},
+        inputs={"ref": ref, "goal_id": goal_id, "target": report["target"], "view_id": view_id},
         summary={
             "verdict": report["verdict"],
             "blockers": report["blockers"],
@@ -1128,22 +1591,18 @@ def tf_experiment_plan(
         candidate = (goal_entity.get("definition") or {}).get("candidate_inputs")
         goal_target = (goal_entity.get("definition") or {}).get("target")
         view_def = view_entity.get("definition") or {}
+        if goal_target and exp.target != goal_target:
+            raise ValueError("实验 target 必须与 Research Goal 的 target 一致")
         if candidate and view_def:
-            violations = check_view_within_whitelist(
-                features=[str(f) for f in view_def.get("features", [])],
-                view_target=(str(view_def["target"])
-                             if view_def.get("target") else None),
-                view_objects=[str(o) for o in view_def.get("objects", [])],
-                candidate_inputs=[str(c) for c in candidate],
-                goal_target=str(goal_target),
-            )
-            if violations:
-                raise ValueError("DD-16 白名单校验失败: " + "; ".join(violations))
+            _authorized_modeling_view(ctx, str(view_def["dataset"]), view_def,
+                                     goal_entity.get("definition") or {},
+                                     holdout_objects=(exp.validation.equipment_holdout.holdout_objects
+                                                      if exp.validation.equipment_holdout.enabled else ()))
         entity = ctx.ledger.register_experiment(
             exp.model_dump(by_alias=True, mode="json"), actor=ctx.actor,
             reason="工具层登记实验计划",
         )
-    except (ValidationError, ValueError) as exc:
+    except (ValidationError, VaultError, ValueError) as exc:
         return _error_envelope(ctx, tool, exc,
                                inputs={"goal_id": doc.get("goal_id")})
     return _finish(ctx, make_envelope(
@@ -1440,28 +1899,44 @@ def tf_model_publish(
     except (KeyError, ValueError) as exc:
         return _error_envelope(ctx, tool, exc, inputs=inputs)
 
-    # 签名：property_code + 单位来自数据版本（两层命名，DD-11）
-    variables = ctx.vault.load_variables(dataset_ref)
-    unit_of = {v["property_code"]: v["unit"] for v in variables}
+    # 从训练视图的实际来源读取签名，不能按同名 property 覆盖其他实例的元数据。
+    from thermoforge_data.views import projected_view_variables, resolve_feature_sources
+    try:
+        mv = materialize_view(ctx.vault, view_doc, ctx.view_cache_root)
+        target_objects = sorted(set(mv.table.column("object_id").to_pylist()))
+        variables = ctx.vault.load_variables(dataset_ref)
+        by_id = {v["variable_id"]: v for v in variables}
+        objects = ctx.vault.load_objects(dataset_ref)
+        projected = projected_view_variables(variables, view_doc, objects)
+        declared_objects = list(dict.fromkeys(v["object_id"] for v in projected))
+        full_bindings = resolve_feature_sources(view_doc, declared_objects)
+        input_bindings = {obj: full_bindings[obj] for obj in target_objects}
+        feature_metadata = {
+            f: [by_id[input_bindings[obj][f]] for obj in target_objects] for f in features}
+        feature_metadata[target] = [by_id[f"{obj}.{target}"] for obj in target_objects]
+        for prop, records in feature_metadata.items():
+            if len({(v["unit"], v["dtype"]) for v in records}) != 1:
+                raise ValueError(f"签名输入/目标跨实例单位或类型不一致：{prop}")
+    except (KeyError, ValueError, VaultError) as exc:
+        return _error_envelope(ctx, tool, exc, inputs=inputs)
 
-    def _unit(prop: str) -> str:
-        if prop not in unit_of:
-            raise VaultError("TFV-802", f"签名属性不在数据版本中: {prop}")
-        return str(unit_of[prop])
+    def _port(prop: str) -> dict[str, Any]:
+        metadata = feature_metadata[prop][0]
+        return {"property_code": prop, "unit": str(metadata["unit"]),
+                "dtype": metadata["dtype"], "required": True}
 
     signature = {
         "model_id": model_id,
         "version": version,
         "object_model": (goal.get("definition") or {}).get("object_model"),
-        "inputs": [{"property_code": f, "unit": _unit(f), "dtype": "float",
-                    "required": True} for f in features],
-        "outputs": [{"property_code": target, "unit": _unit(target),
-                     "dtype": "float"}],
+        "inputs": [_port(f) for f in features],
+        "outputs": [_port(target)],
     }
-    bounds = {
-        v["property_code"]: (v.get("min_value"), v.get("max_value"))
-        for v in variables
-    }
+    bounds = {}
+    for prop, records in feature_metadata.items():
+        minima, maxima = [v.get("min_value") for v in records], [v.get("max_value") for v in records]
+        bounds[prop] = (min(minima) if all(v is not None for v in minima) else None,
+                        max(maxima) if all(v is not None for v in maxima) else None)
     constraints = {
         "inputs": [{
             "property_code": f,
@@ -1471,7 +1946,6 @@ def tf_model_publish(
         } for f in features],
     }
     # golden 输入：物化 View 的工况边界行（§8.2，覆盖边界而非随机抽样）
-    mv = materialize_view(ctx.vault, view_doc, ctx.view_cache_root)
     golden_inputs = boundary_rows(mv.table.to_pandas(), features)
     exp_dir = ctx.research_root / "experiments" / experiment_id
     environment = _read_json(exp_dir / "environment.json")
@@ -1484,6 +1958,13 @@ def tf_model_publish(
         "view_id": report["dataset_view"],
         "view_hash": (report.get("conclusion") or {}).get("view_hash"),
     }
+    if view_doc.get("feature_sources"):
+        object_models = {o["object_id"]: o["object_model_id"] for o in ctx.vault.load_objects(dataset_ref)}
+        source_ids = {source for mapping in input_bindings.values() for source in mapping.values()}
+        dataset_lineage.update(
+            feature_sources=view_doc["feature_sources"], input_bindings=input_bindings,
+            input_sources={source: {**by_id[source], "object_model_id": object_models[by_id[source]["object_id"]]}
+                           for source in sorted(source_ids)})
     research_lineage = {
         "goal_id": goal_id,
         "hypothesis_id": report.get("hypothesis_id"),
@@ -1988,6 +2469,13 @@ def tf_literature_search(
 
 # architecture §6 工具清单 → 入口（与 harness/tools.json 保持一致）
 TOOL_REGISTRY: dict[str, Callable[..., dict[str, Any]]] = {
+    "tf_datasource_status": tf_datasource_status,
+    "tf_datasource_activate": tf_datasource_activate,
+    "tf_datasource_values": tf_datasource_values,
+    "tf_datasource_history": tf_datasource_history,
+    "tf_datasource_result": tf_datasource_result,
+    "tf_datasource_instances": tf_datasource_instances,
+    "tf_dataset_import_api": tf_dataset_import_api,
     "tf_dataset_import": tf_dataset_import,
     "tf_dataset_list": tf_dataset_list,
     "tf_dataset_get": tf_dataset_get,

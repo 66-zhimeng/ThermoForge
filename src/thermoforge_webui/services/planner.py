@@ -183,6 +183,7 @@ def build_prompt(context: PlannerContext, round_index: int,
             "dataset": definition.get("dataset"),
             "target": definition.get("target"),
             "features": definition.get("features"),
+            "feature_sources": definition.get("feature_sources") or {},
             "objects": definition.get("objects"),
             "filter": definition.get("filter"),
         })

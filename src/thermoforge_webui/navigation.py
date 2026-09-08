@@ -32,7 +32,7 @@ PAGE_CATALOG: tuple[PageInfo, ...] = (
     PageInfo("overview", "总览",
              "整体进展：有几个研究目标、最近实验跑得怎么样、有没有卡着等人处理的事"),
     PageInfo("data", "数据",
-             "某个数据集里有什么变量、缺失多少、原始曲线长什么样",
+             "查看或切换活动 API 数据源、导入历史快照，查看固定数据集的变量、缺失和原始曲线",
              ("data_ref", "data_series_vars")),
     PageInfo("quality", "数据质量",
              "这份数据能不能拿来建模、有哪些阻断项、该怎么处理",

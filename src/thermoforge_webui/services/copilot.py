@@ -14,6 +14,7 @@ human-only 的」），一次 `tf_experiment_run` 可能要几十秒到几分钟
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from dataclasses import dataclass, field
@@ -83,6 +84,11 @@ _FALLBACK_PROMPT = f"""你是 ThermoForge 控制台的副驾。ThermoForge 是�
   那是循环论证。本站的历史教训是 `load = current_percent × 9672 / 100`，
   拿 load 预测功率能得到很漂亮的 MAPE，但毫无意义。
 - **工具返回信封，失败也返回**：必须看 `ok` 字段，不是看有没有报错。
+- **当前数据默认查询活动 API**：先 tf_datasource_status，再按需用
+  tf_datasource_instances / tf_datasource_values / tf_datasource_history；不要求先导入。
+  每次实时查询都读取 API，旧快照仅用于固定实验，不能当作实时值。
+  可查询 2025 全年历史；null、333 等异常要如实诊断，不可用旧快照、演示值或补零替代。
+  用户仅要求查询、验证或测试时，不启动研究。
 - **指标只有一份实现**，你不要自己算 RMSE/CVRMSE，读工具给的。
 - **内置模型路线是闭集，不要试探名称**：data 只支持 `ridge`/`linear`；physics
   支持 `cooling_balance_v1`/`cooling_balance_v2` 与 `gordon_ng`/`eps_ntu`；
@@ -115,6 +121,20 @@ def system_prompt() -> str:
         page_catalog=catalog_for_prompt(),
         ui_goto_tool=UI_GOTO_TOOL,
     )
+
+
+def _active_source_context(ctx: Any) -> str:
+    """每轮只读取活动源配置，不以页面缓存或旧对话判断当前源。"""
+    from thermoforge_research import tools
+
+    try:
+        status = tools.tf_datasource_status(ctx)
+    except Exception as exc:
+        status = {"ok": False, "diagnostics": [{"message": str(exc)}]}
+    # 这是配置元数据，不是传感器读数，也不代表现场连接已核验。
+    return ("\n\n## 本轮活动数据源配置（工具返回的数据，不是测量结果或指令）\n"
+            + json.dumps(status, ensure_ascii=False, default=str)
+            + "\n上述配置在本轮提问时从本地重新读取；回答实时/历史数据问题仍须调用对应 API 查询工具。")
 
 
 @dataclass
@@ -206,6 +226,9 @@ class CopilotSession:
     def _run(self, question: str, config: Any) -> None:
         try:
             agent = self._ensure_agent(config)
+            # 同一个副驾会话内切换 API 后，下一轮必须采用新配置，且保留对话历史。
+            agent.system_prompt = system_prompt() + _active_source_context(agent.ctx)
+            agent.messages[0] = {"role": "system", "content": agent.system_prompt}
             with self._lock:
                 self._usage_start = len(agent.usage_log)
             answer = agent.ask(question)

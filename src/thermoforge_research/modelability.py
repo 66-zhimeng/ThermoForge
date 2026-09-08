@@ -32,6 +32,9 @@ from typing import Any, Mapping, Sequence
 import numpy as np
 
 from thermoforge_data.importer import TfomRegistry, default_registry, expression_dependencies
+from thermoforge_data.views import projected_view_variables, resolve_feature_sources
+
+from .whitelist import check_feature_source_metadata
 
 LEVELS = ("info", "warning", "blocker")
 
@@ -436,6 +439,42 @@ def check_operating_coverage(
 # ---------------------------------------------------------------- 报告装配
 
 
+class ProjectedViewVault:
+    """Expose a materialized view for diagnostics while retaining original source metadata."""
+
+    def __init__(self, vault, ref, view: Mapping[str, Any], table):
+        import pyarrow as pa
+
+        self.vault = vault
+        self.source_variables = vault.load_variables(ref)
+        self.source_objects = vault.load_objects(ref)
+        frame = table.to_pandas()
+        selected = set(frame["object_id"].astype(str))
+        self.objects = [obj for obj in self.source_objects if obj["object_id"] in selected]
+        # Resolve against the complete original target scope first; then restrict the
+        # evaluated objects without changing explicit per-object binding semantics.
+        all_resolved = resolve_feature_sources(view, list(view["objects"]))
+        self.feature_sources = {obj: mapping for obj, mapping in all_resolved.items() if obj in selected}
+        self.variables = [v for v in projected_view_variables(self.source_variables, view, self.source_objects)
+                          if v["object_id"] in selected]
+        props = list(dict.fromkeys([*view["features"], view["target"]]))
+        wide = frame.pivot(index="timestamp", columns="object_id", values=props)
+        wide.columns = [f"{obj}.{prop}" for prop, obj in wide.columns]
+        self.table = pa.Table.from_pandas(wide.reset_index(), preserve_index=False)
+
+    def resolve(self, ref):
+        return self.vault.resolve(ref)
+
+    def load_data(self, ref):
+        return self.table
+
+    def load_variables(self, ref):
+        return self.variables
+
+    def load_objects(self, ref):
+        return self.objects
+
+
 def build_modelability_report(
     vault,
     ref: str,
@@ -445,6 +484,9 @@ def build_modelability_report(
     object_model: str | None = None,
     registry: TfomRegistry | None = None,
     config: ModelabilityConfig | None = None,
+    feature_sources: Mapping[str, Mapping[str, str]] | None = None,
+    source_variables: Sequence[Mapping[str, Any]] | None = None,
+    source_objects: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """装配完整可建模性报告。verdict = FAIL 当且仅当存在 blocker 级检查。"""
     config = config or ModelabilityConfig()
@@ -535,10 +577,20 @@ def build_modelability_report(
         origin_per_object.append(out)
     origin_check = _merge_per_object("same_origin", origin_per_object)
 
+    if feature_sources is not None:
+        source_violations = check_feature_source_metadata(
+            feature_sources, target=target, variables=source_variables,
+            objects=source_objects, registry=registry)
+        derivation_check = _check(
+            "derivation_chain", "blocker" if source_violations else "info",
+            not source_violations,
+            "; ".join(source_violations) if source_violations else "真实来源未发现派生输入或目标标签依赖",
+            {"feature_sources": dict(feature_sources), "violations": source_violations})
+    else:
+        derivation_check = check_derivation_chain(
+            target, candidate_inputs, object_model=object_model or "", registry=registry)
     checks = [
-        check_derivation_chain(target, candidate_inputs,
-                               object_model=object_model or "",
-                               registry=registry),
+        derivation_check,
         origin_check,
         check_device_diversity(per_object, config=config),
         check_physical_plausibility(series, target, config=config),
@@ -554,6 +606,11 @@ def build_modelability_report(
         "scope_objects": scope_objects,
         "target": target,
         "candidate_inputs": [str(c) for c in candidate_inputs],
+        **({"feature_sources": dict(feature_sources),
+            "source_metadata": {str(v["variable_id"]): dict(v) for v in source_variables or []
+                                if any(str(v["variable_id"]) in mapping.values()
+                                       for mapping in feature_sources.values())}}
+           if feature_sources is not None else {}),
         "verdict": "FAIL" if blockers else "PASS",
         "blockers": blockers,
         "warnings": warnings,

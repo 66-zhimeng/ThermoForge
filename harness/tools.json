@@ -17,6 +17,48 @@
   },
   "tools": [
     {
+      "name": "tf_datasource_status",
+      "entry": "thermoforge_research.tools:tf_datasource_status",
+      "side_effect": false
+    },
+    {
+      "name": "tf_datasource_activate",
+      "entry": "thermoforge_research.tools:tf_datasource_activate",
+      "side_effect": true,
+      "returns_id": "active:algo_api"
+    },
+    {
+      "name": "tf_datasource_values",
+      "entry": "thermoforge_research.tools:tf_datasource_values",
+      "side_effect": false,
+      "returns_id": "APIQ-<uuid>",
+      "max_rows": 200
+    },
+    {
+      "name": "tf_datasource_history",
+      "entry": "thermoforge_research.tools:tf_datasource_history",
+      "side_effect": false,
+      "returns_id": "APIQ-<uuid>",
+      "max_rows": 200
+    },
+    {
+      "name": "tf_datasource_result",
+      "entry": "thermoforge_research.tools:tf_datasource_result",
+      "side_effect": false,
+      "max_rows": 200
+    },
+    {
+      "name": "tf_datasource_instances",
+      "entry": "thermoforge_research.tools:tf_datasource_instances",
+      "side_effect": false
+    },
+    {
+      "name": "tf_dataset_import_api",
+      "entry": "thermoforge_research.tools:tf_dataset_import_api",
+      "side_effect": true,
+      "returns_id": "dataset_id@rev_NNNN"
+    },
+    {
       "name": "tf_dataset_import",
       "entry": "thermoforge_research.tools:tf_dataset_import",
       "side_effect": true,

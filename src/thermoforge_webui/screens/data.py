@@ -13,6 +13,7 @@ from ..charts import interactive, series
 from ..services import catalog
 from ..ui import copilot_banner, empty_state, fmt_time
 from ..envelope import entries
+from .data_source import api_data_source
 
 # 默认预览的变量条数：一次画太多曲线看不清，也拖慢浏览器
 DEFAULT_PREVIEW_VARIABLES = 3
@@ -21,12 +22,13 @@ DEFAULT_PREVIEW_VARIABLES = 3
 def data_page() -> None:
     st.title("数据")
     copilot_banner("data")
+    api_data_source()
     revisions = cache.revisions()
     if not revisions:
         empty_state(
             "Vault 里还没有数据集",
-            "用 `tf dataset import <工作簿.xlsx>` 导入，或跑一次 "
-            "`examples/chiller_power/run_demo.py` 生成演示数据。", icon="🗂")
+            "AI 可通过活动 API 直接查询；只有固定实验数据时才需要导入快照。"
+            "在上方「API 数据源与历史快照」通过 API 导入设备历史。", icon="🗂")
         return
 
     ref = _picker(revisions)
@@ -94,8 +96,8 @@ def _variables(schema: dict) -> None:
         "得到的是循环论证，指标会漂亮得不真实。")
     st.dataframe(frame, width="stretch", hide_index=True,
                  column_config={
-                     "来源": st.column_config.TextColumn(
-                         "来源", help="measured=实测；derived=表内公式推导"),
+                    "来源": st.column_config.TextColumn(
+                         "来源", help="measured=实测；derived=公式派生；estimated=估算；manual=人工录入"),
                  })
 
 
@@ -169,6 +171,6 @@ def _lineage(ref: str) -> None:
             if children:
                 st.caption("→ 实验：" + "、".join(i.experiment_id for i in children))
     st.caption(
-        "链路是：原始工作簿 → 数据修订版 → Dataset View → 实验 → 模型包。"
+        "链路是：API 历史 / 原始工作簿 → 数据修订版 → Dataset View → 实验 → 模型包。"
         "每一环都带指纹，view_hash 里含数据修订版 ID，所以数据一变，"
         "旧的视图缓存不会被错误复用。")

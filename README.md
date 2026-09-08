@@ -123,6 +123,14 @@ flowchart LR
 | 模型 | 注册表、版本状态机、发布门禁结果 |
 | 报告导出 | 自包含 HTML / Markdown+PNG / PDF |
 
+数据页支持从物联底座的 `/api/algo/instances` 与 `/api/algo/history` 导入原始历史数据，
+也可使用 `tf dataset import-api --config-file algo-import.json`。
+实时查询、活动源切换、点位映射与历史导入见 [算法实时与历史数据源](docs/algo-data-source.md)。
+
+冷机模型可关联冷冻水、冷却水总管等实例的输入：页面支持多物模型联合导入、
+真实源点白名单和逐目标输入映射，训练与模型推理保留同一来源；参见
+[跨实例训练输入](docs/data-contract.md#71-跨实例训练输入)。
+
 界面**只监听 127.0.0.1**：它能改密钥、跑实验、批准预处理规则，不对同网段开放。
 
 侧栏任何页面都有「问 AI」输入框。副驾有全部工具权限（查数据、体检、建目标、

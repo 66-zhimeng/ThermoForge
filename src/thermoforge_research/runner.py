@@ -169,6 +169,38 @@ def run_experiment(
             raise ValueError("未提供 view_definition 时必须提供 ledger")
         view_definition = ledger.get(experiment.dataset_view)["definition"]
 
+    if view_definition.get("feature_sources"):
+        # Direct runner callers must pass the same source authorization as tool callers.
+        # Aliases are model columns; the goal authorizes the actual source points.
+        from thermoforge_data.vault import DataVault
+        from thermoforge_data.views import projected_view_variables, resolve_feature_sources
+        from .whitelist import check_view_within_whitelist
+
+        if ledger is None:
+            raise ValueError("跨实例训练必须提供 ledger，以校验 Research Goal 的真实来源白名单")
+        goal = ledger.get(experiment.goal_id)["definition"]
+        vault = DataVault(vault_root)
+        variables = vault.load_variables(str(view_definition["dataset"]))
+        objects = vault.load_objects(str(view_definition["dataset"]))
+        projected = projected_view_variables(variables, view_definition, objects)
+        target_objects = list(dict.fromkeys(v["object_id"] for v in projected))
+        resolved = resolve_feature_sources(view_definition, target_objects)
+        violations = check_view_within_whitelist(
+            features=view_definition["features"], view_target=view_definition.get("target"),
+            view_objects=target_objects, candidate_inputs=goal.get("candidate_inputs", []),
+            goal_target=goal["target"], feature_sources=resolved,
+            variables=variables, objects=objects,
+            holdout_objects=(experiment.validation.equipment_holdout.holdout_objects
+                             if experiment.validation.equipment_holdout.enabled else ()),
+        )
+        if experiment.target != goal["target"]:
+            violations.append("Experiment target 与 Research Goal target 不一致")
+        if any(o["object_model_id"] != goal["object_model"] for o in objects
+               if o["object_id"] in target_objects):
+            violations.append("View 目标对象的物模型与 Research Goal 不一致")
+        if violations:
+            raise ValueError("DD-16 跨实例来源校验失败: " + "; ".join(violations))
+
     lock, env_doc = current_environment_lock()
     spec = {
         "experiment": experiment.model_dump(by_alias=True, mode="json"),

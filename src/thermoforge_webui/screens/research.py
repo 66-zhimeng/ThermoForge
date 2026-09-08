@@ -10,6 +10,7 @@ AI 负责规划每一轮的假设与模型路线，编排器负责执行与留�
 from __future__ import annotations
 
 import time
+import hashlib
 from typing import Any
 
 import streamlit as st
@@ -19,6 +20,10 @@ from ..charts import interactive, series
 from ..config import agent_config
 from ..context import RESEARCH_ROOT, tool_context
 from ..services import catalog
+from ..services.feature_mapping import (
+    assemble_features, local_features, source_variables, suggest_alias, variable_records,
+)
+from ..envelope import entries
 from thermoforge_research import usage as usage_service
 from ..services.experiments import CATEGORY_LABELS
 from ..services.planner import PlannerContext
@@ -106,6 +111,43 @@ def _setup() -> None:
         _usage_tab()
 
 
+def _target_selection(schema: dict[str, Any], prefix: str, ref: str) -> tuple[str, str, list[str]]:
+    """只从目标物模型选择预测对象，外部测点不会扩展训练对象。"""
+    records = variable_records(schema)
+    objects = entries(schema.get("objects"))
+    if len(records) < int(schema.get("variable_count") or 0):
+        st.error("变量清单不完整，无法可靠配置跨实例来源。请重新读取该数据修订版的 Schema。")
+        return "", "", []
+    models = sorted({str(obj["object_model_id"]) for obj in objects if obj.get("object_model_id")})
+    if not models or not records:
+        st.warning("这个修订版没有完整的对象与变量定义。")
+        return "", "", []
+    default_model = next((model for model in models if model.startswith("chiller")), models[0])
+    model = st.selectbox("目标对象模型", models, index=models.index(default_model), key=f"{prefix}_model_{ref}")
+    candidates = [str(obj["object_id"]) for obj in objects if obj.get("object_model_id") == model]
+    codes = sorted({vid.split(".", 1)[1] for vid in records if vid.split(".", 1)[0] in candidates})
+    if not codes:
+        st.warning("所选模型没有可预测的属性。")
+        return model, "", []
+    preferred = "power" if "power" in codes else next(
+        (str(item.get("property_code")) for item in records.values()
+         if item.get("role") == "target" and str(item.get("property_code")) in codes), codes[0])
+    target = st.selectbox("目标变量", codes, index=codes.index(preferred), key=f"{prefix}_target_{ref}_{model}")
+    candidates = [obj for obj in candidates if f"{obj}.{target}" in records]
+    selected = st.multiselect("目标实例", candidates, default=candidates,
+                              key=f"{prefix}_objects_{ref}_{model}_{target}",
+                              help="只有这些设备会成为训练样本的 object_id；总管等输入来源在下方另选。")
+    if not selected:
+        st.warning("请选择至少一个目标实例。")
+    return model, target, selected
+
+
+def _source_label(records: dict[str, dict[str, Any]], vid: str) -> str:
+    item = records[vid]
+    kind = {"measured": "实测", "estimated": "估算", "manual": "人工"}.get(item.get("source_kind"), "未声明")
+    return f"{vid} · {item.get('unit') or '—'} · {kind}"
+
+
 def _goal_form(revisions) -> None:
     st.caption("研究目标定义「要预测什么、允许用什么预测、达到什么算成功」。"
                "候选输入是**封闭白名单**：实验用到的特征必须是它的子集，"
@@ -114,30 +156,27 @@ def _goal_form(revisions) -> None:
     ref = str(st.selectbox("数据集修订版", options=list(labels),
                            format_func=lambda r: labels[r], key="goal_ref"))
     schema = cache.schema(ref)
-    codes = catalog.property_codes(schema)
-    objects = schema.get("objects") or []
-    object_models = sorted({str(o.get("object_model_id")) for o in objects
-                            if o.get("object_model_id")})
-    measured = {vid.split(".", 1)[1] for vid
-                in catalog.measured_variable_ids(schema) if "." in vid}
+    object_model, target, picked_objects = _target_selection(schema, "goal", ref)
+    if not target:
+        return
+    records = variable_records(schema)
+    candidates = source_variables(schema, picked_objects, target)
+    default = [vid for vid in candidates if vid.split(".", 1)[0] in picked_objects
+               and records[vid].get("source_kind") == "measured"]
+    inputs = st.multiselect(
+        "候选输入源点（白名单）", options=candidates, default=default,
+        format_func=lambda vid: _source_label(records, vid),
+        key=f"goal_sources_{ref}_{object_model}_{target}_{','.join(picked_objects)}",
+        help="可以选择同一修订版内任何相关实例的真实源点。白名单保存完整 instance.property；"
+             "派生量和当前预测目标不会出现在可选项中。", placeholder="选择主机、总管或其他相关设备的源点…")
+    st.caption("目标实例用于确定输入范围；最终训练对象在数据视图中固定。"
+               "例如预测 ch_01.power，可把 cw.t_supply、chw.t_supply 加入白名单。")
 
     with st.form("goal_form"):
         name = st.text_input("目标名称", placeholder="例如：运行冷机总功率模型")
-        columns = st.columns(3)
-        object_model = columns[0].selectbox("对象模型", object_models or ["—"])
-        purpose = columns[1].selectbox(
+        purpose = st.selectbox(
             "用途", list(PURPOSE_LABELS),
             format_func=lambda key: PURPOSE_LABELS[key])
-        target = columns[2].selectbox("目标变量", codes)
-        candidates = [code for code in codes if code != target]
-        default = [code for code in candidates if code in measured]
-        inputs = st.multiselect(
-            "候选输入（白名单）", options=candidates, default=default,
-            help="默认只勾实测变量。派生变量在目标级校验时会被直接拒绝。", placeholder="请选择…")
-        derived_picked = [code for code in inputs if code not in measured]
-        if derived_picked:
-            st.warning(f"这些是派生变量，提交会被工具层拒绝：{derived_picked}",
-                       icon="⚠️")
 
         st.markdown("**验收标准**")
         acc = st.columns(5)
@@ -156,7 +195,7 @@ def _goal_form(revisions) -> None:
             "说明（写清禁用了什么、为什么）",
             placeholder="例如：禁用 load / current_percent，它们与目标同源。")
 
-        if st.form_submit_button("创建目标", type="primary"):
+        if st.form_submit_button("创建目标", type="primary", disabled=not picked_objects):
             _create_goal(ref, {
                 "name": name.strip(),
                 "object_model": object_model,
@@ -196,36 +235,74 @@ def _view_form(revisions) -> None:
     ref = str(st.selectbox("数据集修订版", options=list(labels),
                            format_func=lambda r: labels[r], key="view_ref"))
     schema = cache.schema(ref)
-    codes = catalog.property_codes(schema)
-    objects = [str(o.get("object_id")) for o in schema.get("objects") or []]
-    object_models = sorted({str(o.get("object_model_id")) for o
-                            in schema.get("objects") or []
-                            if o.get("object_model_id")})
-
-    with st.form("view_form"):
-        columns = st.columns(2)
-        object_model = columns[0].selectbox("对象模型", object_models or ["—"])
-        target = columns[1].selectbox("目标", codes, key="view_target")
-        picked_objects = st.multiselect("对象", options=objects,
-                                        default=objects, placeholder="请选择…")
-        features = st.multiselect(
-            "特征", options=[c for c in codes if c != target],
-            default=[c for c in codes if c != target], placeholder="请选择…")
-        filter_var = st.selectbox(
-            "过滤条件（可选）", ["（不过滤）", *[c for c in codes]],
-            help="常见做法：只保留运行工况，例如 any_running=true。"
-                 "停机样本会把目标压成一片零，稀释掉真正要学的行为。")
-        if st.form_submit_button("登记视图", type="primary"):
-            definition: dict[str, Any] = {
-                "dataset": ref,
-                "scope": {"object_model": object_model},
-                "objects": picked_objects,
-                "features": features,
-                "target": target,
-            }
-            if filter_var != "（不过滤）":
-                definition["filter"] = {filter_var: True}
-            _create_view(definition)
+    object_model, target, picked_objects = _target_selection(schema, "view", ref)
+    if not target:
+        return
+    records = variable_records(schema)
+    scope = hashlib.sha256(f"{ref}|{object_model}|{target}|{picked_objects}".encode()).hexdigest()[:12]
+    local_options = local_features(schema, picked_objects, target)
+    local = st.multiselect("本机输入（各目标实例自己的属性）", local_options, default=local_options,
+                          key=f"view_local_{scope}",
+                          help="保留原有视图语义：未指定映射的属性，对每个目标实例读取 instance.property。")
+    available_sources = source_variables(schema, picked_objects, target)
+    shared = st.multiselect("跨实例输入源点", available_sources,
+                           format_func=lambda vid: _source_label(records, vid), key=f"view_shared_{scope}",
+                           help="可选同一修订版内其他设备或总管的源点。它们只作为输入，不会增加预测对象。")
+    st.caption("例如主机功率使用冷却水与冷冻水总管温度：选择两个总管源点，"
+               "系统会生成 cw_t_supply、chw_t_supply 等不同别名；模型读取别名列。")
+    reserved = [target, "timestamp", "object_id", *local]
+    mappings = []
+    for source in shared:
+        key = hashlib.sha256(f"{scope}|{source}".encode()).hexdigest()[:12]
+        with st.container(border=True):
+            alias = st.text_input(f"特征别名 · {source}", suggest_alias(source, reserved),
+                                  key=f"view_alias_{key}").strip()
+            reserved.append(alias)
+            per_target = st.checkbox("为不同目标实例分别指定来源", key=f"view_per_target_{key}")
+            if per_target:
+                sources = {obj: st.selectbox(
+                    f"{obj} 的 {alias or '该特征'} 来源", available_sources,
+                    index=available_sources.index(source),
+                    format_func=lambda vid: _source_label(records, vid), key=f"view_source_{key}_{obj}")
+                    for obj in picked_objects}
+            else:
+                sources = source
+                st.caption(f"所有所选目标实例读取同一源点：{source}")
+            mappings.append({"alias": alias, "sources": sources})
+    features, source_map, errors = assemble_features(
+        local, mappings, target_objects=picked_objects, target=target, allowed_sources=available_sources)
+    if not picked_objects:
+        errors.append("请选择至少一个目标实例。")
+    if not features:
+        errors.append("请选择至少一个本机或跨实例输入。")
+    definition: dict[str, Any] = {
+        "dataset": ref, "scope": {"object_model": object_model}, "objects": picked_objects,
+        "features": features, "target": target,
+    }
+    if source_map:
+        definition["feature_sources"] = source_map
+    bool_codes = [code for code in local_options
+                  if all(records[f"{obj}.{code}"].get("dtype") == "boolean" for obj in picked_objects)]
+    filter_var = st.selectbox("过滤条件（可选）", ["（不过滤）", *bool_codes], key=f"view_filter_{scope}",
+                              help="只保留该目标实例的布尔工况为 true 的行，例如运行状态。")
+    if filter_var != "（不过滤）":
+        definition["filter"] = {filter_var: True}
+    for error in errors:
+        st.error(error)
+    with st.expander("预览视图定义与实际来源"):
+        st.json(definition)
+        rows = []
+        for obj in picked_objects:
+            for alias in features:
+                source = source_map.get(alias, f"{obj}.{alias}")
+                rows.append({"预测对象": obj, "特征别名": alias,
+                             "实际源点": source.get(obj) if isinstance(source, dict) else source})
+        if rows:
+            st.dataframe(rows, hide_index=True, width="stretch")
+        actual_sources = sorted({str(row["实际源点"]) for row in rows})
+        st.caption("研究目标白名单须包含这些实际源点：" + "、".join(actual_sources))
+    if st.button("登记视图", type="primary", disabled=bool(errors), key="view_register"):
+        _create_view(definition)
 
 
 def _create_view(definition: dict[str, Any]) -> None:

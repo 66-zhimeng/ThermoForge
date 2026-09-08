@@ -198,10 +198,13 @@ class DataVault:
         *,
         source_path: str | Path | None = None,
         lineage: Mapping[str, Any] | None = None,
+        import_identity: str | None = None,
     ) -> str:
         """把一次成功导入落为不可变 revision，返回 `dataset_id@rev_NNNN`。
 
         `content_sha256` 相同则复用已有 revision（不重复写入）。
+        提供 `import_identity` 时，还要求导入定义指纹一致，避免数据相同
+        但变量来源或语义不同的导入复用旧 revision。
         """
         if not result.ok or result.dataset is None or result.table is None:
             raise VaultError("TFV-701", "存在 ERROR 级诊断的导入不得写入 vault")
@@ -221,8 +224,23 @@ class DataVault:
                 ).fetchall()
             )
             if existing:
-                # 内容去重：复用 revision（conventions §5.2）
-                return f"{dataset_id}@{existing[0][0]}"
+                if import_identity is None:
+                    # 原有调用沿用内容去重（conventions §5.2）。
+                    return f"{dataset_id}@{existing[0][0]}"
+                for previous_revision, _ in existing:
+                    fingerprint_path = (
+                        self.datasets_dir / dataset_id / previous_revision
+                        / "fingerprint.json"
+                    )
+                    try:
+                        previous_fingerprint = json.loads(
+                            fingerprint_path.read_text(encoding="utf-8"))
+                        if not isinstance(previous_fingerprint, dict):
+                            raise ValueError("版本指纹应为 JSON object")
+                    except (OSError, ValueError) as exc:
+                        raise VaultError("TFV-702", f"无法读取版本指纹: {fingerprint_path}") from exc
+                    if previous_fingerprint.get("import_identity") == import_identity:
+                        return f"{dataset_id}@{previous_revision}"
 
             revision = self._next_revision(dataset_id)
             rev_dir = self.datasets_dir / dataset_id / revision
@@ -297,6 +315,8 @@ class DataVault:
                 "revision": revision,
                 **fingerprints,
             }
+            if import_identity is not None:
+                fingerprint_doc["import_identity"] = import_identity
             for name, doc in (
                 ("manifest.json", manifest_doc),
                 ("quality.json", quality_doc),

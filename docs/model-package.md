@@ -63,6 +63,12 @@ outputs:
 
 部署到 `CH-01` 后，对应变量为 `CH-01.evap_chw_supply_temp` 等。模型内部不得依赖 BACnet、OPC UA 或 MQTT 地址。
 
+跨实例 View 的输入列名可以是显式别名。发布时从实际源点提取单位、dtype 和范围，
+分别按源点所属 TFOM 检查输入，输出仍按预测目标的 TFOM 检查。模型包的
+`dataset-lineage.json` 保存 `feature_sources`、展开后的
+`input_bindings`（目标实例 → 输入别名 → 源 variable_id）和 `input_sources`
+（每个真实源点的物模型、属性、单位、类型与来源元数据），全部纳入校验和。
+
 ## 4. 约束
 
 `constraints.yaml` 至少描述：
@@ -108,6 +114,14 @@ candidate → validated → approved → production → deprecated → retired
 ```
 
 Excel、API 和现场运行不更换变量名。Adapter 根据 `bindings` 把现场点位转换为 `variable_id`。
+
+加载跨实例模型时，`InferenceSession(package_dir, object_id="ch_01")` 自动恢复
+包内该目标的完整训练输入映射。单目标包可省略 `object_id`；多目标包必须明确选择。
+消息 `values` 应提供映射中的真实源点，例如 `chw_01.t_supply`。缺少该点时返回
+`rejected/missing_inputs`，不会使用 `ch_01.chw_supply_temp` 或其他总管替代。
+显式 `DeploymentBinding` 与包内映射冲突、或选择包内没有的目标实例时，加载失败。
+没有跨实例映射的旧包保留原有部署方式。新增目标或改变总管关系须生成经过验证的
+新映射和模型包。
 
 ## 7. 建议部署链路
 

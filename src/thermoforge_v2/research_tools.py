@@ -29,12 +29,15 @@ from typing import Any, Mapping
 from thermoforge_core.contracts.experiment import Experiment, ModelSpec
 from thermoforge_core.contracts.research_goal import ResearchGoal
 from thermoforge_core.timeutil import parse_time_resolution, parse_timestamp
-from thermoforge_data.views import materialize_view, validate_view_definition
+from thermoforge_data.vault import VaultError
+from thermoforge_data.views import (
+    materialize_view, projected_view_variables, resolve_feature_sources, validate_view_definition,
+)
 from thermoforge_research.model_catalog import (
     DATA_ESTIMATORS, HYBRID_RESIDUALS, MODEL_CATALOG_HINT, PHYSICS_MODELS,
 )
 from thermoforge_research.model_lab import NAME_PATTERN, parse_lab_ref
-from thermoforge_research.modelability import build_modelability_report
+from thermoforge_research.modelability import ProjectedViewVault, build_modelability_report
 from thermoforge_research.runner import current_environment_lock
 from thermoforge_research.splits import temporal_split
 from thermoforge_research.tools import (
@@ -42,12 +45,13 @@ from thermoforge_research.tools import (
     tf_literature_search,
 )
 from thermoforge_research.whitelist import (
-    check_candidate_inputs, check_view_within_whitelist,
+    check_candidate_inputs, check_holdout_feature_sources, check_view_within_whitelist, default_training_view,
 )
 from thermoforge_v2.experiment_identity import experiment_fingerprint
 from thermoforge_v2.evidence_projection import compact_record, numeric_metrics, project_record, safe_feedback
 from thermoforge_v2.feedback import research_diagnostics
 from thermoforge_v2.evidence_access import authorized_record
+from thermoforge_v2.live_data import LiveDataTools, live_tool_specs
 
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
 MAX_SOURCE_CHARS = 120_000
@@ -87,6 +91,7 @@ def prepare_protocol(ctx: ToolContext, config_dict: Mapping[str, Any]) -> dict[s
     goal = ResearchGoal(**entity["definition"])
     revision = ctx.vault.resolve(dataset_ref)
     variables = ctx.vault.load_variables(dataset_ref)
+    source_objects = ctx.vault.load_objects(dataset_ref)
     violations = check_candidate_inputs(goal.candidate_inputs, target=goal.target,
                                         variables=variables)
     if violations:
@@ -94,31 +99,29 @@ def prepare_protocol(ctx: ToolContext, config_dict: Mapping[str, Any]) -> dict[s
     if cfg.get("view_id"):
         view = copy.deepcopy(ctx.ledger.get(str(cfg["view_id"]))["definition"])
     else:
-        scoped = {e.split(".", 1)[0] for e in goal.candidate_inputs if "." in e}
-        objects = [str(o["object_id"]) for o in ctx.vault.load_objects(dataset_ref)
-                   if o["object_model_id"] == goal.object_model
-                   and (not scoped or o["object_id"] in scoped)]
-        view = {"dataset": dataset_ref, "scope": {"object_model": goal.object_model},
-                "objects": objects,
-                "features": list(dict.fromkeys(e.split(".", 1)[-1]
-                                                for e in goal.candidate_inputs)),
-                "target": goal.target}
-    validate_view_definition(view)
+        view = default_training_view(dataset_ref, goal.model_dump(), source_objects)
+    try:
+        validate_view_definition(view)
+    except VaultError as exc:
+        raise ValueError(f"DD-16: {exc}") from exc
     if view["dataset"] != dataset_ref:
         raise ValueError("view_id 的数据版本与 dataset_ref 不一致")
     if not view.get("objects"):
-        view["objects"] = [str(o["object_id"]) for o in ctx.vault.load_objects(dataset_ref)
+        view["objects"] = [str(o["object_id"]) for o in source_objects
                            if o["object_model_id"] == goal.object_model]
+    valid_targets = {str(o["object_id"]) for o in source_objects if o["object_model_id"] == goal.object_model}
+    if not set(view["objects"]) <= valid_targets or (
+        (view.get("scope") or {}).get("object_model", goal.object_model) != goal.object_model):
+        raise ValueError("View 目标对象必须属于 Research Goal 的 object_model")
+    try:
+        resolved_sources = resolve_feature_sources(view, view["objects"])
+    except VaultError as exc:
+        raise ValueError(f"DD-16: {exc}") from exc
     violations = check_view_within_whitelist(
         features=view["features"], view_target=view.get("target"),
         view_objects=view["objects"], candidate_inputs=goal.candidate_inputs,
-        goal_target=goal.target)
-    # 旧白名单工具按对象集合合并；V2 多对象长表逐对象再检查，避免借另一对象放行。
-    for obj in view["objects"]:
-        violations.extend(check_view_within_whitelist(
-            features=view["features"], view_target=view.get("target"),
-            view_objects=[obj], candidate_inputs=goal.candidate_inputs,
-            goal_target=goal.target))
+        goal_target=goal.target, feature_sources=resolved_sources,
+        variables=variables, objects=source_objects, registry=ctx.tfom_registry)
     if violations:
         raise ValueError("DD-16: " + "; ".join(dict.fromkeys(violations)))
     validation = cfg.get("validation") or {
@@ -140,6 +143,10 @@ def prepare_protocol(ctx: ToolContext, config_dict: Mapping[str, Any]) -> dict[s
     if holdout.enabled and (not holdout.holdout_objects or
                             not set(holdout.holdout_objects) < set(view["objects"])):
         raise ValueError("设备留出必须是视图对象的非空真子集")
+    if holdout.enabled:
+        violations = check_holdout_feature_sources(resolved_sources, holdout.holdout_objects)
+        if violations:
+            raise ValueError("DD-16: " + "; ".join(violations))
     for key, default in (("purge_seconds", 2700.0), ("embargo_seconds", 2700.0)):
         value = float(cfg.get(key, default))
         if not math.isfinite(value) or value < 0:
@@ -167,37 +174,19 @@ def prepare_protocol(ctx: ToolContext, config_dict: Mapping[str, Any]) -> dict[s
     held_objects = set(holdout.holdout_objects) if holdout.enabled else set()
     train_objects = [o for o in view["objects"] if o not in held_objects]
 
-    class TrainingVault:
-        def resolve(self, ref):
-            return ctx.vault.resolve(ref)
-
-        def load_data(self, ref):
-            import pyarrow as pa
-            start, end = map(parse_timestamp, split.boundaries["train_range"])
-            # 还原旧可建模性检查接受的宽表，但数据必须来自已经过滤/重采样的
-            # 冻结 View，不能拿未过滤原始数据替代实际训练样本做准入判定。
-            frame = materialized.table.to_pandas()
-            frame = frame[(frame["timestamp"] >= start) & (frame["timestamp"] < end)
-                          & frame["object_id"].isin(train_objects)]
-            props = list(dict.fromkeys(view["features"] + [view["target"]]))
-            wide = frame.pivot(index="timestamp", columns="object_id", values=props)
-            wide.columns = [f"{obj}.{prop}" for prop, obj in wide.columns]
-            return pa.Table.from_pandas(wide.reset_index(), preserve_index=False)
-
-        def load_objects(self, ref):
-            return [o for o in ctx.vault.load_objects(ref)
-                    if o["object_id"] in train_objects]
-
-        def load_variables(self, ref):
-            return ctx.vault.load_variables(ref)
-
+    import pyarrow as pa
+    start, end = map(parse_timestamp, split.boundaries["train_range"])
+    frame = materialized.table.to_pandas()
+    frame = frame[(frame["timestamp"] >= start) & (frame["timestamp"] < end)
+                  & frame["object_id"].isin(train_objects)]
+    training_vault = ProjectedViewVault(
+        ctx.vault, dataset_ref, view, pa.Table.from_pandas(frame, preserve_index=False))
     modelability = build_modelability_report(
-        TrainingVault(), dataset_ref, target=goal.target,
-        candidate_inputs=[e for e in goal.candidate_inputs
-                          if e.split(".", 1)[-1] in view["features"]
-                          and ("." not in e or e.split(".", 1)[0] in train_objects)],
+        training_vault, dataset_ref, target=goal.target,
+        candidate_inputs=list(view["features"]),
         object_model=goal.object_model,
-        registry=ctx.tfom_registry)
+        registry=ctx.tfom_registry, feature_sources=training_vault.feature_sources,
+        source_variables=variables, source_objects=source_objects)
     if modelability["verdict"] != "PASS":
         raise ValueError("训练数据可建模性门未通过: " + "; ".join(
             c["summary"] for c in modelability["checks"]
@@ -218,6 +207,9 @@ def prepare_protocol(ctx: ToolContext, config_dict: Mapping[str, Any]) -> dict[s
         "modelability": {"verdict": modelability["verdict"], "evaluated_on": "train",
                          "warnings": modelability["warnings"]},
     }
+    if view.get("feature_sources"):
+        protocol["input_metadata"] = [v for v in projected_view_variables(variables, view, source_objects)
+                                      if v["property_code"] in view["features"]]
     protocol["fingerprint"] = _digest(protocol)
     return protocol
 
@@ -307,7 +299,7 @@ _STRING = {"type": "string"}
 _STRINGS = {"type": "array", "items": _STRING}
 
 
-class ResearchTools:
+class ResearchTools(LiveDataTools):
     """一个身份绑定的一组研究工具；共享 store 负责原子预算和作业幂等。"""
 
     def __init__(self, store: Any, ctx: ToolContext, run_id: str, track_id: str,
@@ -399,6 +391,7 @@ class ResearchTools:
             ("research_stop", "有依据地结束自己的自主研究。必须先提交覆盖全部已结算实验的报告，引用停止依据，且没有执行中的实验。不会停止其他候选。", {
                 "reason": _STRING, "evidence_ids": _STRINGS}, ["reason", "evidence_ids"]),
         ]
+        specs.extend(live_tool_specs())
         return [{"name": name, "description": description,
                  "inputSchema": _schema(props, required + (["proposal_id"] if (
                      name == "research_experiment_run" and self.autonomous) else []))}
@@ -460,6 +453,9 @@ class ResearchTools:
                     "validation": "静态扫描+接口、fit/predict、保存、重载、同种子确定性五连检；无人工批准。",
                 }}
         response["research_mode"] = "autonomous" if self.autonomous else "acceptance"
+        if p.get("input_metadata"):
+            response["input_metadata"] = p["input_metadata"]
+        response["data_source"] = self._datasource_status()
         if self.autonomous:
             state = self.store.autonomy_state(self.run_id)
             # 只返回阶段，不公开其他候选尚未共享的方案、结果及重复实验信息。
@@ -496,7 +492,9 @@ class ResearchTools:
                                              for q, v in values.quantile([0, .25, .5, .75, 1]).items()}}
             sections[split_name] = {"n_rows": len(selected), "variables": stats,
                                     "samples": json.loads(selected.head(12).to_json(orient="records", date_format="iso"))}
-        return {"protocol_fingerprint": p["fingerprint"], "sections": sections}
+        return {"protocol_fingerprint": p["fingerprint"], "sections": sections,
+                "read_mode": "frozen_experiment_snapshot",
+                "live_queries": "通过 research_datasource_instances/values/history 查询活动 API。"}
 
     def _literature_search(self, query: str, limit: int = 5,
                            sources: list[str] | None = None,
@@ -584,7 +582,7 @@ class ResearchTools:
         if origin in {"literature", "mixed"} and not sources:
             raise ValueError("文献或混合来源必须引用已登记资料")
         if origin == "history" and not jobs and not any(
-                self._record("sources", s, allow_shared=True).get("kind") == "history" for s in sources):
+                self._record("sources", s, allow_shared=True).get("kind") in {"history", "data"} for s in sources):
             raise ValueError("历史来源必须引用自己的实验或历史资料")
         return self._add("ideas", {
             "statement": _text(statement, "statement"), "reason": _text(reason, "reason"),

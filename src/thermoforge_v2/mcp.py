@@ -138,7 +138,7 @@ def _compact_envelope(name, result, path):
         if key in data:
             pools[key] = [_pick(r, ("id", "goal_id", "ref", "dataset_ref", "name", "title")) for r in _records(data[key])[:16]]
     if "available" in data:
-        summary.update(_pick(data, ("available", "ready", "missing", "errors", "defaults")))
+        summary.update(_pick(data, ("available", "ready", "missing", "errors", "defaults", "active_data_source")))
     if "final_evaluation" in data:
         final = data.get("final_evaluation")
         summary["final_evaluation"] = _pick(final, ("status", "job_id", "experiment_id", "selection_reason", "selection_metric",
@@ -237,6 +237,8 @@ def tf_v2_report(run_id: str, track_id: str | None = None) -> str:
 
 CONTROL_TOOLS = (tf_v2_prepare, tf_v2_start, tf_v2_list, tf_v2_status,
                  tf_v2_events, tf_v2_control, tf_v2_report)
+LIVE_QUERY_TOOLS = ("tf_datasource_status", "tf_datasource_instances", "tf_datasource_values",
+                    "tf_datasource_history", "tf_datasource_result")
 
 
 def agent_tools():
@@ -261,9 +263,15 @@ def build_server():
         "你是 ThermoForge 外部操作副驾驶，内部主智能体与五候选由软件拥有。"
         "先 prepare 发现真实目标、数据与默认配置。用户已要求启动且必要输入齐备时直接 start；"
         "不要虚构ID、预算或来源。保存run_id，后续用status/events/control/report。"
+        "数据查询默认用 tf_datasource_status/instances/values/history 直连活动 API，"
+        "大结果用 tf_datasource_result 分页；禁止缺失回退，旧快照不能冒充实时响应。"
         "软件自主推进，不需要逐轮发送继续。查询不是启动或修改授权。报告以工具事实为准。"))
     for tool in CONTROL_TOOLS:
         server.add_tool(tool, name=tool.__name__)
+    from thermoforge_mcp.server import make_wrapper
+    from thermoforge_research.tools import TOOL_REGISTRY
+    for name in LIVE_QUERY_TOOLS:
+        server.add_tool(make_wrapper(name, TOOL_REGISTRY[name]), name=name)
     return server
 
 

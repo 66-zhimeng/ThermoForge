@@ -101,6 +101,63 @@ def test_ui_goto_schema_is_exposed_to_the_model() -> None:
     assert {"tf_v2_prepare", "tf_v2_start", "tf_v2_control", "tf_v2_report"} <= set(names)
 
 
+def test_live_source_context_refreshes_between_turns_without_losing_history(monkeypatch, tmp_path):
+    from thermoforge_research import tools
+    from thermoforge_webui.services import copilot
+
+    ctx = tools.ToolContext(vault_root=tmp_path / "vault", research_root=tmp_path / "research",
+                            models_root=tmp_path / "models", actor="webui")
+    monkeypatch.setattr(copilot, "tool_context", lambda: ctx)
+    active_source = {"base_url": "http://api-one:18080", "configured": True}
+    status_calls = []
+
+    def status(context):
+        status_calls.append(context)
+        return {"ok": True, "summary": {"active_source": dict(active_source), "mode": "live_api"}}
+
+    monkeypatch.setattr(tools, "tf_datasource_status", status, raising=False)
+    stub = StubClient([ChatResult(content="需要查 API 获取实际读数。"),
+                       ChatResult(content="这轮采用新的活动源。")])
+    session = CopilotSession(client=stub)
+    session.ask("当前用哪个源", _config())
+    _wait_idle(session)
+    active_source["base_url"] = "http://api-two:18080"
+    session.ask("我已切换数据源，再检查", _config())
+    _wait_idle(session)
+
+    assert session.state == "idle"
+    assert len(status_calls) == 2
+    assert "http://api-one:18080" in stub.calls[0][0]["content"]
+    assert "http://api-two:18080" in stub.calls[1][0]["content"]
+    assert "http://api-one:18080" not in stub.calls[1][0]["content"]
+    assert any(message.get("content") == "当前用哪个源" for message in stub.calls[1])
+    assert "tf_datasource_values" in stub.calls[1][0]["content"]
+    assert "tf_datasource_history" in stub.calls[1][0]["content"]
+    assert "2025 全年" in stub.calls[1][0]["content"]
+    assert "不得回退" in stub.calls[1][0]["content"]
+
+
+def test_live_source_status_failure_reaches_model_as_failure(monkeypatch, tmp_path):
+    from thermoforge_research import tools
+    from thermoforge_webui.services import copilot
+
+    ctx = tools.ToolContext(vault_root=tmp_path / "vault", research_root=tmp_path / "research",
+                            models_root=tmp_path / "models", actor="webui")
+    monkeypatch.setattr(copilot, "tool_context", lambda: ctx)
+
+    def broken_status(context):
+        raise ValueError("活动源配置损坏")
+
+    monkeypatch.setattr(tools, "tf_datasource_status", broken_status, raising=False)
+    stub = StubClient([ChatResult(content="活动源配置读取失败，不能确认当前源。")])
+    session = CopilotSession(client=stub)
+    session.ask("当前数据源是什么", _config())
+    _wait_idle(session)
+    assert session.state == "idle"
+    assert "活动源配置损坏" in stub.calls[0][0]["content"]
+    assert '"ok": false' in stub.calls[0][0]["content"]
+
+
 def test_v2_tools_use_copilot_roots_and_return_dict(monkeypatch, tmp_path):
     from types import SimpleNamespace
     from thermoforge_v2.mcp import agent_tools

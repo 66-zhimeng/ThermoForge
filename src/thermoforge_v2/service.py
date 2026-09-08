@@ -136,6 +136,11 @@ class ResearchService:
                   "datasets": datasets, "errors": errors, "defaults": {
                       k: field.default for k, field in RunConfig.model_fields.items()
                       if not field.is_required()}, "missing": []}
+        from thermoforge_research.datasource import load_active_source
+        try:
+            result["active_data_source"] = load_active_source(ctx.research_root)
+        except ValueError as exc:
+            errors.append(str(exc))
         if config is not None:
             result["missing"] = [k for k in ("goal_id", "dataset_ref") if not config.get(k)]
             if not result["missing"]:

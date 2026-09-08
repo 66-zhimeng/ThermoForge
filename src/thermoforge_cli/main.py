@@ -16,6 +16,7 @@ from typing import Any, Sequence
 
 import yaml
 
+from thermoforge_data.algo_api import DEFAULT_BASE_URL
 from thermoforge_research.tools import TOOL_REGISTRY, ToolContext
 
 from .status import build_status, render_json, render_text
@@ -69,6 +70,17 @@ def _load_doc(text: str | None, file: str | None, *, what: str) -> dict[str, Any
     return doc
 
 
+def _load_items(text: str | None, file: str | None) -> list[dict[str, Any]]:
+    raw = text if text is not None else Path(file).read_text(encoding="utf-8")
+    try:
+        items = json.loads(raw)
+    except ValueError:
+        items = yaml.safe_load(raw)
+    if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
+        raise CliError("点位 items 必须是 JSON/YAML object 数组")
+    return items
+
+
 def _csv(*values: str | None) -> list[str]:
     """逗号分隔选项 → list；None/空串跳过。"""
     out: list[str] = []
@@ -116,9 +128,61 @@ def build_parser() -> argparse.ArgumentParser:
 
     T = TOOL_REGISTRY
 
+    # ---- live datasource ----
+    source = sub.add_parser("datasource", help="活动 API 数据源与实时查询").add_subparsers(
+        dest="command", required=True)
+    tool_cmd(source, "status", "查看活动源配置（不联网）").set_defaults(
+        handler=lambda ctx, a, x: T["tf_datasource_status"](ctx, **x))
+    p = tool_cmd(source, "activate", "验证并设为活动 API 数据源")
+    p.add_argument("--base-url", default=DEFAULT_BASE_URL)
+    p.add_argument("--timeout", type=float, default=30)
+    p.set_defaults(handler=lambda ctx, a, x: T["tf_datasource_activate"](
+        ctx, base_url=a.base_url, timeout=a.timeout, **x))
+    p = tool_cmd(source, "instances", "实时读取实例与能力")
+    p.add_argument("--base-url", help="省略时读取工作区活动源")
+    p.add_argument("--timeout", type=float)
+    p.set_defaults(handler=lambda ctx, a, x: T["tf_datasource_instances"](
+        ctx, base_url=a.base_url, timeout=a.timeout, **x))
+    for name, help_text in (("values", "实时读取当前点位值"), ("history", "直接读取原始历史")):
+        p = tool_cmd(source, name, help_text)
+        items_args = p.add_mutually_exclusive_group(required=True)
+        items_args.add_argument("--items-json", help="点位数组，每项含thing_model/instance_id/thing_property")
+        items_args.add_argument("--items-file", help="点位数组 JSON/YAML 文件")
+        p.add_argument("--base-url", help="省略时读取工作区活动源")
+        p.add_argument("--timeout", type=float)
+        if name == "history":
+            p.add_argument("--start", required=True, help="含时区的 ISO 时间")
+            p.add_argument("--end", required=True, help="含时区的 ISO 时间")
+            p.add_argument("--chunk-seconds", type=int, default=86400)
+            p.set_defaults(handler=lambda ctx, a, x: T["tf_datasource_history"](
+                ctx, _load_items(a.items_json, a.items_file), a.start, a.end,
+                base_url=a.base_url, timeout=a.timeout, chunk_seconds=a.chunk_seconds, **x))
+        else:
+            p.set_defaults(handler=lambda ctx, a, x: T["tf_datasource_values"](
+                ctx, _load_items(a.items_json, a.items_file),
+                base_url=a.base_url, timeout=a.timeout, **x))
+    p = tool_cmd(source, "result", "分页读取一次 API 查询的完整证据")
+    p.add_argument("query_id")
+    p.add_argument("--offset", type=int, default=0)
+    p.add_argument("--limit", type=int, default=200)
+    p.set_defaults(handler=lambda ctx, a, x: T["tf_datasource_result"](
+        ctx, a.query_id, offset=a.offset, limit=a.limit, **x))
+
     # ---- dataset ----
     ds = sub.add_parser("dataset").add_subparsers(dest="command",
                                                   required=True)
+    p = tool_cmd(ds, "sources", "读取算法数据源的实例与属性")
+    p.add_argument("--base-url", help="省略时读取工作区活动源")
+    p.add_argument("--timeout", type=float)
+    p.set_defaults(handler=lambda ctx, a, x: T["tf_datasource_instances"](
+        ctx, base_url=a.base_url, timeout=a.timeout, **x))
+    p = tool_cmd(ds, "import-api", "导入算法 API 历史数据")
+    config_args = p.add_mutually_exclusive_group(required=True)
+    config_args.add_argument("--config-json", help="数据源与变量映射 JSON")
+    config_args.add_argument("--config-file", help="数据源与变量映射 JSON/YAML 文件")
+    p.set_defaults(handler=lambda ctx, a, x: T["tf_dataset_import_api"](
+        ctx, _load_doc(a.config_json, a.config_file,
+                       what="算法历史数据导入配置"), **x))
     p = tool_cmd(ds, "import", "导入 TFDC-XLSX")
     p.add_argument("path")
     p.set_defaults(handler=lambda ctx, a, x:
