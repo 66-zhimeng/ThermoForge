@@ -125,3 +125,9 @@ def views() -> list[dict[str, Any]]:
 def invalidate() -> None:
     """写过工件之后调用：让下一次读取重新落盘取数。"""
     st.cache_data.clear()
+
+
+@st.cache_data(ttl=_TTL, show_spinner=False)
+def overview_v2() -> dict:
+    from .services.overview import v2_snapshot
+    return v2_snapshot(RESEARCH_ROOT)

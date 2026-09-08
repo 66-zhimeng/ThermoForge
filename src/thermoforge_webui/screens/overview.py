@@ -11,6 +11,7 @@ import streamlit as st
 from .. import cache
 from ..charts import interactive, series
 from ..services import experiments as exp_service
+from ..services.overview import merge_goals, activity_time
 from ..ui import copilot_banner, empty_state, fmt_metric, fmt_seconds, fmt_time, status_badge
 
 # Ledger 里 goal 初始状态存的是小写 "active"，流转后是大写状态名，
@@ -47,31 +48,42 @@ STOP_REASON_LABELS = {
 def overview_page() -> None:
     st.title("总览")
     copilot_banner("overview")
-    status = cache.status_panel(recent=8)
-    _headline(status)
+    _live_overview()
+
+
+@st.fragment(run_every="20s")
+def _live_overview() -> None:
+    st.button("刷新总览", on_click=cache.invalidate)
+    snapshot = cache.overview_v2()
+    status = merge_goals(cache.status_panel(recent=8), snapshot)
+    if snapshot["error"]:
+        st.warning(snapshot["error"])
+    _headline(status, len(snapshot["jobs"]))
+    _research_runs(snapshot)
     _pending_actions(status)
 
     left, right = st.columns([3, 2], gap="large")
-    with left:
-        _recent_experiments()
     with right:
         _goals(status)
         _stop_reasons(status)
+    with left:
+        _v2_experiments(snapshot)
+        _recent_experiments()
 
 
-def _headline(status: dict) -> None:
+def _headline(status: dict, v2_jobs: int = 0) -> None:
     summaries = cache.experiment_list()
     completed = [item for item in summaries if item.status == "completed"]
     failed = [item for item in summaries if item.status == "failed"]
     columns = st.columns(4)
     columns[0].metric("研究目标", len(status.get("goals") or []))
-    columns[1].metric("实验", len(summaries),
-                      help=f"完成 {len(completed)} · 失败 {len(failed)}")
+    columns[1].metric("实验", len(summaries) + v2_jobs,
+                      help=f"传统实验：完成 {len(completed)} · 失败 {len(failed)}；V2 实验 {v2_jobs}")
     columns[2].metric("生产模型",
                       sum(1 for m in status.get("production_models") or []
                           if m.get("production")))
     best = _best(completed)
-    columns[3].metric("最优 CVRMSE",
+    columns[3].metric("传统实验最优 CVRMSE",
                       fmt_metric("CVRMSE", best.metric("CVRMSE")) if best else "—",
                       help=f"来自 {best.experiment_id}" if best else "还没有完成的实验")
 
@@ -91,8 +103,8 @@ def _pending_actions(status: dict) -> None:
 
 
 def _recent_experiments() -> None:
-    st.subheader("最近实验")
-    summaries = cache.experiment_list(limit=8)
+    st.subheader("最近传统实验")
+    summaries = cache.experiment_list()[:8]
     if not summaries:
         empty_state("还没有实验",
                     "去「AI 研究」页让 Agent 跑一轮，或在那里手动建一个实验。")
@@ -130,12 +142,15 @@ def _goals(status: dict) -> None:
     if not goals:
         empty_state("还没有研究目标", "去「AI 研究」页新建一个。", icon="🎯")
         return
-    for goal in goals:
+    st.caption(f"共 {len(goals)} 个目标，按最近活动显示前 8 个")
+    for goal in goals[:8]:
         experiments = goal.get("experiments") or {}
         with st.container(border=True):
             st.markdown(f"**{goal['goal_id']}**　"
                         f"`{GOAL_STATUS_LABELS.get(str(goal['status']).lower(), goal['status'])}`")
             st.caption(goal.get("name") or "—")
+            if goal.get("v2_runs"):
+                st.caption("V2 研发：" + " · ".join(RUN_LABELS.get(r["status"], r["status"]) for r in goal["v2_runs"]))
             st.caption(f"实验 {experiments.get('total', 0)} · "
                        f"假设 {(goal.get('hypotheses') or {}).get('total', 0)} · "
                        f"模型 {(goal.get('models') or {}).get('total', 0)}")
@@ -151,3 +166,37 @@ def _stop_reasons(status: dict) -> None:
         state, _, reason = key.partition(":")
         label = STOP_REASON_LABELS.get(reason, reason or "—")
         st.caption(f"{TERMINAL_LABELS.get(state, state)}　{label} × {count}")
+
+
+RUN_LABELS = {"queued": "排队中", "running": "研发中", "completed": "已完成", "failed": "失败",
+              "paused": "已暂停", "pausing": "暂停中", "cancelling": "取消中", "cancelled": "已取消",
+              "budget_exhausted": "预算耗尽", "needs_input": "待处理", "interrupted": "已中断",
+              "reserved": "已预留"}
+
+
+def _research_runs(snapshot: dict) -> None:
+    st.subheader("最近自主研发")
+    if not snapshot['runs']:
+        st.caption("暂无 V2 自主研发任务")
+        return
+    for run in snapshot['runs'][:8]:
+        with st.container(border=True):
+            st.markdown(f"**{run['config']['goal_id']}** · {RUN_LABELS.get(run['status'], run['status'])}")
+            st.caption(run.get('protocol', {}).get('goal_definition', {}).get('name', run['run_id']))
+            st.caption(f"{run['run_id']} · 已结算实验 {run.get('experiments_settled', 0)} / "
+                       f"已预留 {run.get('experiments_reserved', 0)} · "
+                       f"最近活动 {fmt_time(activity_time(run.get('updated_at')))} UTC")
+            if not run.get('experiments_reserved'):
+                st.caption("尚未产生实验作业；任务启动和方案准备不计为实验。")
+    st.link_button("打开自主研发详情", "/research_v2")
+
+
+def _v2_experiments(snapshot: dict) -> None:
+    st.subheader("最近 V2 实验")
+    if not snapshot['jobs']:
+        st.caption("尚未产生 V2 实验作业，可在上方查看研发进度。")
+    for job in snapshot['jobs'][:8]:
+        with st.container(border=True):
+            st.markdown(f"**{job['id']}** · {RUN_LABELS.get(job['status'], job['status'])}")
+            st.caption(f"{job['run_id']} · {job['track_id']} · "
+                       f"{fmt_time(activity_time(job.get('created_at')))} UTC")
