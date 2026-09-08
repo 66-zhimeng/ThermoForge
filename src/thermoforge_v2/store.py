@@ -135,6 +135,9 @@ class RunStore(AutonomyMixin):
                 variants = [normalized]
                 if allow_pre_objective:
                     variants.append({k: v for k, v in normalized.items() if k not in OBJECTIVE_CONFIG_DEFAULTS})
+                if normalized.get("token_budget_per_track") is None:
+                    variants += [{k: v for k, v in item.items() if k != "token_budget_per_track"}
+                                 for item in list(variants)]
                 return any(hashlib.sha256(encode(value).encode()).hexdigest() == row[0]
                            for value in variants)
 

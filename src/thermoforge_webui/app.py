@@ -88,7 +88,7 @@ def _sidebar() -> None:
         _quick_ask(config.configured)
         if config.configured:
             source = "环境变量" if config.from_env else "配置文件"
-            st.caption(f"模型 `{config.model}` · 密钥来自{source}")
+            st.caption(f"网页助手模型 `{config.model}` · 密钥来自{source}；研发模型见运行与报告。")
         else:
             st.info("网页 AI 助手尚未配置 API；V2 研究使用本机 Codex 登录。", icon="ℹ️")
         with st.expander("工件目录"):

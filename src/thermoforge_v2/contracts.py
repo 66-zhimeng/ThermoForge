@@ -47,6 +47,7 @@ class RunConfig(BaseModel):
     max_experiments_per_track: int = Field(default=4, ge=1, le=1000)
     max_turns: int = Field(default=8, ge=1, le=200)
     token_budget: int = Field(default=1000000, ge=1000)
+    token_budget_per_track: int | None = Field(default=None, ge=1000)
     strategy: Literal["independent", "top_k", "adaptive"] = "independent"
     research_mode: Literal["autonomous", "acceptance"] = "autonomous"
     objective_mode: Literal["target", "optimize", "explore"] | None = None
@@ -93,7 +94,7 @@ class RunConfig(BaseModel):
 TERMINAL_RUN_STATES = frozenset({"completed", "cancelled", "failed", "budget_exhausted"})
 ACTIVE_RUN_STATES = frozenset({"queued", "running", "pausing", "cancelling"})
 MUTABLE_CONFIG = frozenset({"guidance", "max_experiments", "max_experiments_per_track",
-                            "max_turns", "token_budget"})
+                            "max_turns", "token_budget", "token_budget_per_track"})
 
 # Defaults introduced with objective contracts. Historical idempotency hashes
 # must be checked without these fields, but never discard an explicit change.

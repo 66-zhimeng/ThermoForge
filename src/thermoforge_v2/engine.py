@@ -326,7 +326,12 @@ class ResearchEngine:
         run, track = self.store.get_run(rid), self.store.get_track(rid, tid)
         return (not self._closing and run["status"] == "running"
                 and track["turns"] < run["config"]["max_turns"]
-                and run["tokens_used"] < run["config"]["token_budget"])
+                and run["tokens_used"] < run["config"]["token_budget"]
+                and self._track_budget_left(run, track))
+
+    def _track_budget_left(self, run, track):
+        limit = run["config"].get("token_budget_per_track")
+        return limit is None or self._tokens(track.get("usage")) < limit
 
     @staticmethod
     def _time_value(value):
@@ -529,15 +534,18 @@ class ResearchEngine:
         while not self._closing:
             await asyncio.sleep(0.5)
             run = self.store.get_run(rid)
-            if run["status"] in {"pausing", "cancelling"} or run["tokens_used"] >= run["config"]["token_budget"]:
-                for (r, tid), backend in list(self.sessions.items()):
-                    track = self.store.get_track(rid, tid) if r == rid else {}
-                    # 运行中的领域工具先结束并归账，避免取消留下无主训练作业。
-                    if r == rid and not self.active_tools.get((rid, tid)):
-                        try:
-                            await backend.interrupt()
-                        except Exception as exc:
-                            self.store.event(rid, "instance.interrupt_failed", {"error": str(exc)[:2000]}, tid)
+            global_stop = (run["status"] in {"pausing", "cancelling"}
+                           or run["tokens_used"] >= run["config"]["token_budget"])
+            for (r, tid), backend in list(self.sessions.items()):
+                if r != rid:
+                    continue
+                track = self.store.get_track(rid, tid)
+                # Let domain tools settle before interrupting a model request.
+                if (global_stop or not self._track_budget_left(run, track)) and not self.active_tools.get((rid, tid)):
+                    try:
+                        await backend.interrupt()
+                    except Exception as exc:
+                        self.store.event(rid, "instance.interrupt_failed", {"error": str(exc)[:2000]}, tid)
 
     async def _run(self, rid):
         if not self.store.lease(rid, self.owner, ttl=86400):

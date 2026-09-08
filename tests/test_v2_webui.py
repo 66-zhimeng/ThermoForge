@@ -85,8 +85,10 @@ def test_create_uses_actual_discovery_and_six_codex_configuration(monkeypatch):
     assert config["goal_id"] == "RG-0001"
     assert config["dataset_ref"] == "CHILLER@rev_0001"
     assert config["candidates"] == 5
-    assert config["model"] == CODEX_MODEL == "gpt-6-astra"
-    assert config["reasoning_effort"] == CODEX_EFFORT == "ultra"
+    assert config["model"] == "gpt-5.6-luna"
+    assert config["reasoning_effort"] == "max"
+    assert config["token_budget_per_track"] == 1000000
+    assert config["token_budget"] == 6000000
     assert config["research_mode"] == "autonomous"
     assert config["objective_mode"] is None and config["objective_metric"] is None
     assert config["baseline_model"] is None
@@ -98,11 +100,8 @@ def test_create_uses_actual_discovery_and_six_codex_configuration(monkeypatch):
     worker = next(w for w in app.number_input if w.label == "实验并发数（当前固定串行）")
     assert worker.value == 1 and worker.disabled
     assert next(w for w in app.number_input if w.label == "每条轨迹最多执行片段").proto.min == 3
-    model = next(w for w in app.text_input if w.label == "Codex 模型")
-    reasoning = next(w for w in app.text_input if w.label == "思考强度（最高）")
-    assert model.value == CODEX_MODEL and model.disabled
-    assert reasoning.value == CODEX_EFFORT and reasoning.disabled
-    assert any("每轮使用普通速度，关闭 Fast" in caption.value for caption in app.caption)
+    assert next(w for w in app.selectbox if w.label == "研发 AI 配置").value == "GPT-5.6 Luna / max"
+
 
 
 def test_shared_reuse_is_opt_in_and_reset_when_returning_to_independent(monkeypatch):
@@ -207,7 +206,7 @@ def test_update_form_sends_only_mutable_guidance_and_budgets(monkeypatch):
     next(b for b in app.button if b.label == "保存后续配置").click().run()
     assert not app.exception
     assert client.controls == [("RUN-001", "update", 3, {
-        "guidance": "先复现负结果", "max_experiments": 24, "token_budget": 250000})]
+        "guidance": "先复现负结果", "max_experiments": 24, "token_budget": 250000, "token_budget_per_track": None})]
     assert client.snapshot["run"]["config"]["goal_id"] == "RG-0001"
 
 
@@ -317,3 +316,15 @@ def test_monitor_explains_frozen_objective_and_evidence_review(monkeypatch):
     assert any("最小有意义改善：1%" in text.value for text in app.markdown)
     assert any("审阅解释与限制，不是独立复验" in caption.value for caption in app.caption)
     assert any("未指定共同基线" in caption.value for caption in app.caption)
+
+
+def test_select_astra_profile_and_show_confirmed_backend(monkeypatch):
+    client = FakeClient(with_run=False)
+    app = run_page(monkeypatch, client)
+    next(w for w in app.selectbox if w.label == "研发 AI 配置").set_value("GPT-6 Astra / ultra").run()
+    next(b for b in app.button if b.label == "启动后台研究").click().run()
+    assert client.started[0][0]["model"] == "gpt-6-astra"
+    assert client.started[0][0]["reasoning_effort"] == "ultra"
+    client.snapshot["run"]["effective_backend"] = {"model": "gpt-5.6-luna", "reasoning_effort": "max"}
+    app = run_page(monkeypatch, client)
+    assert any("实际生效：gpt-5.6-luna / max" in m.value for m in app.markdown)

@@ -12,7 +12,6 @@ import streamlit as st
 
 from thermoforge_core.contracts.experiment import ModelSpec
 from thermoforge_v2.contracts import validate_baseline_model
-from thermoforge_v2.profile import CODEX_EFFORT, CODEX_MODEL
 from thermoforge_v2.reports import build_report, render_html, render_markdown
 from thermoforge_webui.context import tool_context
 from thermoforge_webui.ui import copilot_banner
@@ -161,9 +160,10 @@ def _create(client, preparation: dict[str, Any]) -> None:
         view_labels = {v["id"]: f"{v['id']} · {(v.get('definition') or v).get('dataset', '')}" for v in views if v.get("id")}
         view_id = left.selectbox("训练数据视图", view_options,
             format_func=lambda value: view_labels.get(value, "自动（无特殊过滤与跨实例映射时使用）"))
-        model = right.text_input("Codex 模型", value=CODEX_MODEL, disabled=True)
-        reasoning = right.text_input("思考强度（最高）", value=CODEX_EFFORT, disabled=True)
-        right.caption("主智能体与所有候选统一使用 GPT-6 Astra、最高思考强度；每轮使用普通速度，关闭 Fast。")
+        profile = right.selectbox("研发 AI 配置", ["GPT-5.6 Luna / max", "GPT-6 Astra / ultra"])
+        model, reasoning = (("gpt-5.6-luna", "max") if profile.startswith("GPT-5.6")
+                            else ("gpt-6-astra", "ultra"))
+        right.caption("主智能体与候选统一使用所选配置；启动后固定。实际生效模型见运行与报告。")
         candidates = left.selectbox("研究配置", [5, 2, 1, 0], index=0,
                                     format_func=lambda n: f"主 Codex ＋ {n} 个候选" if n else "单 Codex 对照基线")
         objective_metric = left.selectbox("研究主指标", [None, "CVRMSE", "RMSE", "MAE", "MAPE", "NMBE", "R2"],
@@ -183,12 +183,14 @@ def _create(client, preparation: dict[str, Any]) -> None:
         per_track = right.number_input("每条轨迹实验上限", min_value=1, value=int(defaults.get("max_experiments_per_track", 4)), step=1)
         max_turns = left.number_input("每条轨迹最多执行片段", min_value=3, value=max(3, int(defaults.get("max_turns", 8))), step=1,
                                      help="至少保留方案、实验与结题三个执行片段。")
-        token_budget = right.number_input("全局 token 预算", min_value=1000, value=int(defaults.get("token_budget", 1000000)), step=1000)
+        track_tokens = right.number_input("每条轨迹 token 预算（含主智能体）", min_value=1000, value=1000000, step=100000)
+        token_budget = int(track_tokens) * (int(candidates) + 1)
+        right.caption("全局上限 = 每条轨迹额度 ×（候选数量 + 1）；提交时计算。独立限额包含该轨迹全部训练尝试。")
         workers = left.number_input("实验并发数（当前固定串行）", min_value=1, max_value=1, value=1, step=1, disabled=True)
         timeout = right.number_input("单次实验超时（秒）", min_value=10, max_value=7200, value=int(defaults.get("experiment_timeout_seconds", 300)), step=30)
         guidance = st.text_area("研究目标与额外要求", value=str(defaults.get("guidance") or ""),
                                 placeholder="例如：优先验证物理约束；分析失败原因；每项想法登记真实来源。")
-        st.caption("六个 Codex 研究实例独立并行；训练实验在后台服务中全局串行排队。用量受后端可观测能力限制，未知费用不显示为零。")
+        st.caption("按所选候选数量启动 Codex 研究实例；训练实验在后台服务中全局串行排队。用量受后端可观测能力限制，未知费用不显示为零。")
         st.caption("token 预算是累计输入与输出的软上限，包含缓存输入；在途请求可能超出，不自动补充额度。")
         submitted = st.form_submit_button("启动后台研究", type="primary", disabled=not available)
     if not submitted:
@@ -211,7 +213,7 @@ def _create(client, preparation: dict[str, Any]) -> None:
               "model": model, "reasoning_effort": reasoning,
               "max_experiments": int(max_experiments),
               "max_experiments_per_track": int(per_track), "max_turns": int(max_turns),
-              "token_budget": int(token_budget), "strategy": strategy,
+              "token_budget": int(token_budget), "token_budget_per_track": int(track_tokens), "strategy": strategy,
               "experiment_workers": int(workers), "experiment_timeout_seconds": int(timeout),
               "guidance": guidance.strip()}
     if view_id.strip():
@@ -265,6 +267,14 @@ def _monitor(client, run_id: str) -> None:
     else:
         st.caption("这是功能验收运行，按其原有流程展示；新建研究使用自主探索。")
     st.caption(f"运行 {run_id} · 版本 {run.get('version', '不可得')} · 最近更新 {_timestamp(run.get('updated_at'))}")
+    config = run.get("config") or {}
+    backend = run.get("effective_backend") or {}
+    st.markdown("#### 研发 AI 与预算")
+    st.write(f"请求配置：{config.get('model', '未记录')} / {config.get('reasoning_effort', '未记录')}")
+    st.write(f"实际生效：{backend.get('model', '等待后台确认')} / {backend.get('reasoning_effort', '等待后台确认')}")
+    limit = config.get("token_budget_per_track")
+    st.caption(f"累计用量 {run.get('tokens_used', 0):,} / 全局 {config.get('token_budget', 0):,} token；"
+               + (f"每条轨迹上限 {limit:,} token。" if limit else "此历史运行未设独立轨迹额度。"))
     contract = run.get("objective_contract")
     if isinstance(contract, dict):
         with st.expander("已冻结的研究目标"):
@@ -298,6 +308,9 @@ def _monitor(client, run_id: str) -> None:
         latest_stops = {s.get("track_id"): s for s in stops}
         st.dataframe([{"轨迹": t.get("track_id"), "角色": "主智能体" if t.get("role") == "main" else t.get("role"),
                        "状态": _label(t.get("status")), "阶段": _label(t.get("phase")), "进程 ID": t.get("pid"),
+                       "实际 AI": (t.get("backend") or {}).get("model", "未确认"),
+                       "思考强度": (t.get("backend") or {}).get("reasoning_effort", "未确认"),
+                       "累计 token": ((t.get("usage") or {}).get("total") or {}).get("totalTokens"),
                        "方案版本": latest_proposals.get(t.get("track_id"), {}).get("version"),
                        "停止依据": latest_stops.get(t.get("track_id"), {}).get("reason"),
                        "实例": t.get("instance_id"), "会话": t.get("session_id") or t.get("thread_id"),
@@ -358,12 +371,15 @@ def _adjust(client, run: dict[str, Any]) -> None:
     with st.form(f"v2_adjust_{run['run_id']}"):
         guidance = st.text_area("后续研究要求", value=str(config.get("guidance") or ""))
         experiments = st.number_input("调整全局实验上限", min_value=1, value=int(config.get("max_experiments", 20)), step=1)
+        track_tokens = st.number_input("调整每条轨迹 token 预算（0 表示未设独立限额）", min_value=0,
+                                      value=int(config.get("token_budget_per_track") or 0), step=100000)
         tokens = st.number_input("调整全局 token 预算", min_value=1000, value=int(config.get("token_budget", 1000000)), step=1000)
         st.caption("服务校验已消耗与已预留额度，并记录变更；新的要求用于后续研究动作。")
         submitted = st.form_submit_button("保存后续配置", disabled=run.get("status") in {"completed", "cancelled"})
     if submitted:
         _control(client, run, "update", {"guidance": guidance.strip(),
-                 "max_experiments": int(experiments), "token_budget": int(tokens)})
+                 "max_experiments": int(experiments), "token_budget": int(tokens),
+                 "token_budget_per_track": int(track_tokens) or None})
 
 
 def _events(client, run_id: str) -> None:
