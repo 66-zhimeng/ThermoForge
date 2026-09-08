@@ -669,3 +669,16 @@ def _outcome(session: ResearchSession) -> None:
                     with st.expander("规划理由", expanded=False):
                         st.markdown(trace.reasoning)
                 st.code(trace.raw_reply[:2000] or "（空）", language="json")
+
+
+def preparation_forms() -> None:
+    """Shared preparation UI; no legacy planner or API credentials required."""
+    revisions = [row for row in cache.revisions() if getattr(row, "research_eligible", True)]
+    if not revisions:
+        st.info("先在「数据」页从活动 API 导入历史快照，再创建目标和视图。")
+        return
+    goal, view = st.tabs(["新建研究目标", "新建数据视图"])
+    with goal:
+        _goal_form(revisions)
+    with view:
+        _view_form(revisions)

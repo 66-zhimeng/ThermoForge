@@ -24,15 +24,15 @@ from thermoforge_webui.screens import (
     overview_page,
     quality_page,
     report_page,
-    research_page,
     research_v2_page,
     results_page,
     settings_page,
 )
 from thermoforge_webui.screens.copilot import PENDING_QUESTION_KEY
+from thermoforge_webui.screens.help import help_page
 
 st.set_page_config(page_title=APP_TITLE, page_icon="🔬", layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="auto")
 
 # 这里的 key 必须与 navigation.PAGE_CATALOG 对齐——副驾按 key 决定往哪跳，
 # 对不上就跳不过去（apply_and_switch 会返回 False 并提示）。
@@ -41,20 +41,31 @@ _SPECS = (
     ("overview", overview_page, "总览", "🏠"),
     ("data", data_page, "数据", "🗂"),
     ("quality", quality_page, "数据质量", "🩺"),
-    ("research", research_page, "AI 研究", "🔬"),
-    ("research_v2", research_v2_page, "V2 研究运行", "🧪"),
+    ("research_v2", research_v2_page, "AI 自主研发", "🧪"),
     ("results", results_page, "实验结果", "📈"),
     ("models", models_page, "模型", "📦"),
     ("report", report_page, "报告导出", "📄"),
     ("settings", settings_page, "设置", "⚙️"),
+    ("help", help_page, "使用手册", "📖"),
 )
 
-PAGES = []
+def _home() -> None:
+    st.switch_page(navigation.page_object("overview"))
+
+
+def _legacy_research() -> None:
+    st.switch_page(navigation.page_object("research_v2"))
+
+
+PAGES = [st.Page(_home, title="首页", default=True, visibility="hidden"),
+         st.Page(_legacy_research, title="旧研究入口", url_path="research", visibility="hidden")]
 for _key, _screen, _title, _icon in _SPECS:
     _page = st.Page(_screen, title=_title, icon=_icon, url_path=_key,
-                    default=_key == "copilot")
+                    default=False)
     navigation.register(_key, _page)
     PAGES.append(_page)
+
+navigation.register("research", navigation.page_object("research_v2"))
 
 
 def _quick_ask(configured: bool) -> None:
@@ -88,7 +99,10 @@ def _sidebar() -> None:
 
 def main() -> None:
     _sidebar()
-    st.navigation(PAGES).run()
+    groups = {"工作流程": [p for p in PAGES if p.url_path in {"", "overview", "data", "quality", "research_v2", "research"}],
+              "结果与交付": [p for p in PAGES if p.url_path in {"results", "models", "report"}],
+              "帮助与工具": [p for p in PAGES if p.url_path in {"copilot", "help", "settings", "interfaces"}]}
+    st.navigation(groups).run()
 
 
 main()

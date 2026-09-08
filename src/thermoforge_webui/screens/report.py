@@ -21,6 +21,8 @@ PREVIEW_HEIGHT = 640
 def report_page() -> None:
     st.title("报告导出")
     copilot_banner("report")
+    st.caption("本页展示传统实验。新自主研发的实验、来源与报告请到「AI 自主研发 → 运行与报告」查看。")
+    st.link_button("查看自主研发结果", "/research_v2")
     summaries = cache.experiment_list()
     if not summaries:
         empty_state("还没有实验可以写进报告",

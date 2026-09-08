@@ -37,10 +37,8 @@ PAGE_CATALOG: tuple[PageInfo, ...] = (
     PageInfo("quality", "数据质量",
              "这份数据能不能拿来建模、有哪些阻断项、该怎么处理",
              ("quality_ref", "quality_target")),
-    PageInfo("research", "AI 研究",
-             "开始一轮自主研究，或新建研究目标与数据视图"),
-    PageInfo("research_v2", "V2 研究运行",
-             "启动和管理主 Codex 与五个独立候选的后台研究，查看轨迹、来源与比较报告",
+    PageInfo("research_v2", "AI 自主研发",
+             "创建目标与数据视图，启动和管理主智能体与可配置候选的后台研究，查看来源与报告",
              ("v2_run_id",)),
     PageInfo("results", "实验结果",
              "某次实验跑得怎么样、预测准不准、误差在哪、几次实验哪个更好",
@@ -49,12 +47,15 @@ PAGE_CATALOG: tuple[PageInfo, ...] = (
              "已发布的模型包、版本状态、发布门禁过没过"),
     PageInfo("report", "报告导出",
              "把结果导成能发给别人的 HTML / Markdown / PDF 报告"),
+    PageInfo("help", "使用手册", "按数据、目标、视图、研发、结果的顺序学习操作，查询状态和常见问题"),
     PageInfo("settings", "设置",
              "模型接口配置、密钥、网络连不上时的分层排查"),
 )
 
 PAGE_KEYS = tuple(info.key for info in PAGE_CATALOG)
 PAGE_BY_KEY = {info.key: info for info in PAGE_CATALOG}
+# Older assistant navigation intents still reach the unified page.
+PAGE_BY_KEY["research"] = PAGE_BY_KEY["research_v2"]
 
 # app.py 构造完 st.Page 后回填
 _REGISTRY: dict[str, Any] = {}

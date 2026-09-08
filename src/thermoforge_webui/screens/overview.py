@@ -48,6 +48,10 @@ STOP_REASON_LABELS = {
 def overview_page() -> None:
     st.title("总览")
     copilot_banner("overview")
+    st.caption("人工操作顺序：检查数据 → 准备目标与视图 → 启动研发 → 查看运行结果。")
+    for cell, label, url in zip(st.columns(4), ["1. 检查数据", "2–3. 准备与启动研发", "4. 查看研发结果", "使用手册"],
+                                ["/data", "/research_v2", "/research_v2", "/help"]):
+        cell.link_button(label, url)
     _live_overview()
 
 

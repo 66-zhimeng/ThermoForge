@@ -59,7 +59,7 @@ def _display(value: Any) -> str:
 def _timestamp(value: Any) -> str:
     if isinstance(value, (int, float)):
         try:
-            return datetime.fromtimestamp(value, timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
+            return datetime.fromtimestamp(value, timezone.utc).astimezone().isoformat(sep=" ", timespec="seconds")
         except (ValueError, OverflowError, OSError):
             pass
     return _display(value)
@@ -79,9 +79,9 @@ def _options(items: Any, *, dataset: bool = False) -> dict[str, str]:
 
 
 def research_v2_page() -> None:
-    st.title("V2 研究运行")
+    st.title("AI 自主研发")
     copilot_banner("research_v2")
-    st.caption("ThermoForge 在后台管理主 Codex 与五个候选 Codex；关闭页面后仍由后台服务继续研究。")
+    st.caption("按准备目标与视图 → 新建研究 → 运行与报告操作。候选数量可配置；关闭页面后后台继续运行。")
     try:
         client = _client()
         preparation = client.prepare()
@@ -91,12 +91,15 @@ def research_v2_page() -> None:
         st.caption("检查服务启动状态、Codex 安装和认证后，重新打开或刷新此页。")
         return
 
-    create, monitor = st.tabs(["新建研究", "运行与报告"])
+    prepare_tab, create, monitor = st.tabs(["准备目标与视图", "新建研究", "运行与报告"])
+    with prepare_tab:
+        from .research import preparation_forms
+        preparation_forms()
     with create:
         _create(client, preparation)
     with monitor:
         options = {str(r.get("run_id") or (r.get("run") or {}).get("run_id")):
-                   str(r.get("run_id") or (r.get("run") or {}).get("run_id"))
+                   f"{(r.get('protocol') or {}).get('goal_definition', {}).get('name', (r.get('config') or {}).get('goal_id', '研究'))} · {_LABELS.get(r.get('status'), r.get('status', ''))} · {r.get('run_id') or (r.get('run') or {}).get('run_id')}"
                    for r in runs if isinstance(r, dict) and (r.get("run_id") or (r.get("run") or {}).get("run_id"))}
         if not options:
             st.info("还没有 V2 研究运行。可从「新建研究」启动，或通过副驾驶启动后回到此处查看。")
@@ -118,7 +121,7 @@ def _create(client, preparation: dict[str, Any]) -> None:
     goals = _options(preparation.get("goals"))
     datasets = _options(preparation.get("datasets"), dataset=True)
     if not goals or not datasets:
-        st.info("需要已有研究目标与数据修订版。请先在「AI 研究」和「数据」页准备，或让副驾驶完成准备。")
+        st.info("需要已有研究目标与数据修订版。请先在本页「准备目标与视图」和「数据」页准备，或让副驾驶完成准备。")
         return
     defaults = preparation.get("defaults") or {}
     st.caption("自主研究：统一目标与预算，由各候选独立选择方法。先提交方案，再实验、分析反馈并修订。")
@@ -152,12 +155,17 @@ def _create(client, preparation: dict[str, Any]) -> None:
         left, right = st.columns(2)
         goal_id = left.selectbox("研究目标", list(goals), format_func=goals.get, key="v2_create_goal")
         dataset_ref = right.selectbox("数据修订版", list(datasets), format_func=datasets.get, key="v2_create_dataset")
-        view_id = left.text_input("数据视图 ID（可选）", value=str(defaults.get("view_id") or ""))
+        from .. import cache
+        views = cache.views()
+        view_options = [""] + [v["id"] for v in views if v.get("id")]
+        view_labels = {v["id"]: f"{v['id']} · {(v.get('definition') or v).get('dataset', '')}" for v in views if v.get("id")}
+        view_id = left.selectbox("训练数据视图", view_options,
+            format_func=lambda value: view_labels.get(value, "自动（无特殊过滤与跨实例映射时使用）"))
         model = right.text_input("Codex 模型", value=CODEX_MODEL, disabled=True)
         reasoning = right.text_input("思考强度（最高）", value=CODEX_EFFORT, disabled=True)
         right.caption("主智能体与所有候选统一使用 GPT-6 Astra、最高思考强度；每轮使用普通速度，关闭 Fast。")
-        candidates = left.selectbox("研究配置", [5, 0], index=0,
-                                    format_func=lambda n: "主 Codex ＋ 5 个候选" if n else "单 Codex 对照基线")
+        candidates = left.selectbox("研究配置", [5, 2, 1, 0], index=0,
+                                    format_func=lambda n: f"主 Codex ＋ {n} 个候选" if n else "单 Codex 对照基线")
         objective_metric = left.selectbox("研究主指标", [None, "CVRMSE", "RMSE", "MAE", "MAPE", "NMBE", "R2"],
             format_func=lambda value: value or "自动（优先目标验收指标）", key="v2_create_objective_metric")
         min_improvement = right.number_input("最小有意义改善（%）", min_value=0.0, max_value=100.0,
