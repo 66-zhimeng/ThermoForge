@@ -34,12 +34,15 @@ COMPARE_METRICS = ("CVRMSE", "R2", "NMBE", "MAPE", "RMSE", "MAE")
 def results_page() -> None:
     st.title("实验结果")
     copilot_banner("results")
-    st.caption("本页展示传统实验。新自主研发的实验、来源与报告请到「AI 自主研发 → 运行与报告」查看。")
-    st.link_button("查看自主研发结果", "/research_v2")
+    st.caption("先查看自主研发运行及实验反馈，也可切换查看传统实验。训练/验证结果不等于最终验收。")
+    source = st.radio("结果来源", ["自主研发结果", "传统实验"], horizontal=True, key="results_source")
+    if source == "自主研发结果":
+        _autonomous_results()
+        return
     summaries = cache.experiment_list()
     if not summaries:
         empty_state("还没有实验结果",
-                    "去「AI 研究」页跑一轮，回来这里就能看到图和指标。",
+                    "可切换「自主研发结果」查看新的研究运行。",
                     icon="📈")
         return
     tab_single, tab_compare = st.tabs(["单实验详情", "多实验对比"])
@@ -47,6 +50,59 @@ def results_page() -> None:
         _single(summaries)
     with tab_compare:
         _compare(summaries)
+
+
+def _autonomous_results() -> None:
+    from .research_v2 import _client, _timestamp, _label, _display
+    from .research_evidence import render_diagnostics, render_history
+
+    st.link_button("创建、暂停或恢复研究", "/research_v2")
+    if st.button("刷新自主研发结果", key="results_v2_refresh"):
+        st.rerun()
+    try:
+        client = _client()
+        runs = sorted(client.list_runs(), key=lambda r: str(r.get("created_at") or ""), reverse=True)
+        if not runs:
+            st.info("尚无自主研发运行；传统实验仍可通过上方切换查看。")
+            return
+        labels = {r["run_id"]: f"{r['run_id']} · {(r.get('config') or {}).get('goal_id', '')} · {_label(r.get('status'))}"
+                  for r in runs}
+        run_id = st.selectbox("自主研发运行", list(labels), format_func=labels.get, key="results_v2_run")
+        snapshot = client.get_run(run_id)
+    except Exception as exc:
+        st.error(f"无法读取自主研发结果：{exc}")
+        st.caption("传统实验不依赖此服务，可通过上方切换查看。")
+        return
+    run = snapshot.get("run") or {}
+    config = run.get("config") or {}
+    protocol = run.get("protocol") or snapshot.get("protocol") or {}
+    st.write(f"研究目标：{config.get('goal_id') or protocol.get('goal_id') or '未记录'}；"
+             f"数据集：{config.get('dataset_ref') or protocol.get('dataset_ref') or '未记录'}；"
+             f"训练视图：{config.get('view_id') or protocol.get('view_id') or '未记录'}")
+    backend = run.get("effective_backend") or {}
+    st.write(f"运行状态：{_label(run.get('status'))}；实际研发 AI：{backend.get('model', '未确认')} / {backend.get('reasoning_effort', '未确认')}")
+    st.caption(f"创建：{_timestamp(run.get('created_at'))}；最近更新：{_timestamp(run.get('updated_at'))}")
+    if run.get("error"):
+        st.error(_display(run["error"]))
+    jobs = sorted(snapshot.get("jobs") or [], key=lambda j: str(j.get("created_at") or ""), reverse=True)
+    st.markdown("#### 自主研发实验")
+    if jobs:
+        rows = []
+        for job in jobs:
+            result = job.get("result") or {}
+            feedback_allowed = result.get("feedback_surface") in (None, "validate")
+            rows.append({"请求": job["id"], "实验": result.get("experiment_id") or job.get("experiment_id"), "轨迹": job.get("track_id"),
+                         "时间": _timestamp(job.get("finished_at") or job.get("started_at") or job.get("created_at")),
+                         "状态": _label(job.get("status")),
+                         "模型": _display(result.get("model") or (job.get("request") or {}).get("model")),
+                         "验证指标": _display(result.get("metrics")) if feedback_allowed else "非搜索反馈，不展示",
+                         "失败原因": _display(result.get("error") or job.get("error") or result.get("failure_category"))})
+        st.dataframe(rows, hide_index=True, width="stretch")
+    else:
+        st.info("该运行尚未产生实验请求；可能仍在准备方案。没有实验不代表已训练完成。")
+    render_diagnostics(jobs, f"results_{run_id}")
+    with st.expander("跨任务历史授权"):
+        render_history(client, run_id, snapshot.get("tracks") or [])
 
 
 # ---------------------------------------------------------------- 单实验
