@@ -95,6 +95,10 @@ def run_device_boundaries(model, train_frame, features, target, *, component_typ
     """
     from thermoforge_research.thermal_boundary import run_plate_boundaries
     from thermoforge_models.thermal_component import PlateExchanger
+    from thermoforge_models.chiller_component import ChillerComponent
+    if component_type in {'chiller', 'chiller_component'} and isinstance(model, ChillerComponent):
+        from thermoforge_research.chiller_boundary import run_chiller_boundaries
+        return run_chiller_boundaries(model)
     if component_type in {'cooling_tower_fan', 'fan'}:
         return _fan_rules(model, train_frame, features, target)
     if component_type in {'plate_exchanger', 'heat_exchanger', 'hx'} and isinstance(model, PlateExchanger):
@@ -200,12 +204,30 @@ def boundary_issue_summary(probe):
     unknown = [key for key, rule in rules.items() if rule.get("status") == "unknown"]
     issues = []
     for key, case in failures[:8]:
+        name = case.get('name', '')
+        next_check = ('核查缺值/非有限输入在标准化或预测层是否被填成均值；应明确拒绝并保留缺失原因。'
+                      if key == 'B16' else
+                      '核查零频率与低频率的停机/待机分支及功率计量边界；负功耗不能靠输出裁剪修复。'
+                      if name in {'zero_frequency', 'lower_endpoint', 'in_domain_response_curve', 'observed_training_inputs'} else
+                      '核对工程允许域与拒绝契约；训练列范围不等于工程范围，修订后复测同一输入。')
         issues.append({"rule": key, "case": case.get("name"), "expected": case.get("expected"),
                        "actual": case.get("actual"), "input": case.get("inputs", case.get("input")),
                        "violation_magnitude": case.get("violation_magnitude"),
-                       "next_check": "检查该用例对应的预测分支和约束；修订后复测同一输入，不能只裁剪结果。"})
+                       "next_check": next_check})
+    shape = None
+    for _, case in rows:
+        values = case.get('actual')
+        if case.get('name') == 'in_domain_response_curve' and isinstance(values, list) and len(values) > 1:
+            if all(isinstance(v, (int, float)) and np.isfinite(v) for v in values):
+                delta = np.diff(values)
+                shape = {'sample_count': len(values), 'increasing_segments': int((delta > 0).sum()),
+                         'decreasing_segments': int((delta < 0).sum()), 'flat_segments': int((delta == 0).sum()),
+                         'minimum_kw': min(values), 'maximum_kw': max(values),
+                         'maximum_adjacent_change_kw': float(np.abs(delta).max()),
+                         'scope': 'sampled development response only; no global monotonicity requirement'}
     failed_rules = [key for key, rule in rules.items() if rule.get("status") == "fail"]
     return {"status": "fail" if failures or failed_rules else "unknown", "case_count": len(rows),
+            "response_shape": shape,
             "failed_rules": failed_rules,
             "failed_case_count": len(failures),
             "passed_case_count": sum(c.get("status") == "pass" for _, c in rows),

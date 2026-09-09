@@ -14,6 +14,18 @@ from thermoforge_research.ledger import ResearchLedger
 ACTOR = "test-agent"
 
 
+def test_goal_revision_preserves_prior_definition(tmp_path):
+    ledger=ResearchLedger(tmp_path)
+    original=dict(goal_id='RG-0033',name='original',object_model='chiller.v2',purpose='simulation_component_research',
+                  target='power',candidate_inputs=['condenser_return_t','set_t_target'],acceptance={})
+    ledger.create_goal('original',actor='operator',definition=original,entity_id='RG-0033')
+    revised={**original,'name':'exploratory','candidate_inputs':['condenser_return_t']}
+    result=ledger.revise_goal('RG-0033',revised,actor='operator',reason='user removed control requirement')
+    assert result['definition_revisions'][0]['previous_definition']==original
+    assert result['definition_revisions'][0]['at']
+    assert len(ledger.revise_goal('RG-0033',revised,actor='operator',reason='retry')['definition_revisions'])==1
+
+
 def _exp_definition(exp_id: str, goal_id: str, hyp_id: str,
                     view_id: str) -> dict:
     return {

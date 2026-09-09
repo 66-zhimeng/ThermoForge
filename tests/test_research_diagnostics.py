@@ -92,5 +92,8 @@ render_diagnostics([{"id":"job", "result":{"diagnostics":{"train":{"boundary_pro
 """, default_timeout=15).run()
     assert not app.exception
     assert any("失败 1" in x.value for x in app.caption)
-    assert any("violation_magnitude" in str(x.value) for x in app.dataframe)
+    tables = [x.value for x in app.dataframe if 'violation_magnitude' in x.value.columns]
+    assert len(tables) == 1
+    assert tables[0].iloc[0]['violation_magnitude'] == 1.
+    assert tables[0].iloc[0]['actual'] == '-1.0'
     assert any("完整边界输入与输出" in x.label for x in app.expander)

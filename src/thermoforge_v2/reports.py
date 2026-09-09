@@ -252,6 +252,14 @@ def build_report(snapshot: Mapping[str, Any], track_id: str | None = None) -> di
         "研究理由来自实验前登记的想法记录；观察来自实验结果；解释与路线决策保留各自作者和依据。",
     ])]
     objective = checkpoint.get("objective") or {}
+    retests = [r for r in snapshot.get('boundary_retests', [])
+               if r.get('run_id') == run.get('run_id') and r.get('track_id') in selected]
+    if retests:
+        sections.append(_section('追加开发边界复测',
+            ['原实验未改写；只包含 train/validate，未知规则不认证。'],
+            [{'复测': r.get('id'), '运行': r.get('run_id'), '轨迹': r.get('track_id'),
+              '实验': r.get('experiment_id'), '诊断、响应与实际输入输出': _text(safe_feedback(r.get('result')).get('diagnostics'))}
+             for r in retests]))
     baseline = objective.get("baseline") or {}
     mode = {"target": "达标", "optimize": "优化", "explore": "探索"}.get(objective.get("objective_mode"), "历史运行未冻结")
     sections.append(_section("持续事实简报（系统自动汇总）", [

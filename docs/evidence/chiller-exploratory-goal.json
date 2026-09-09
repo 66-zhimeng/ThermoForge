@@ -1,0 +1,139 @@
+{
+  "created_at": "2026-09-09T03:33:59.139529+00:00",
+  "created_by": "codex",
+  "definition": {
+    "goal_id": "RG-0033",
+    "name": "CH01冷机探索：无实测控制条件下的入口功耗与可辨识性",
+    "object_model": "chiller.v2",
+    "purpose": "simulation_component_research",
+    "target": "power",
+    "candidate_inputs": [
+      "ch_01.evaporator_return_t",
+      "ch_01.condenser_return_t",
+      "ch_01.evaporator_f",
+      "ch_01.condenser_f"
+    ],
+    "model_types": {
+      "physics": true,
+      "data": true,
+      "hybrid": true
+    },
+    "acceptance": {
+      "evaluated_on": "validate",
+      "cvrmse_max": null,
+      "r2_min": null,
+      "mape_max": null,
+      "nmbe_abs_max": null,
+      "physics_violation_rate_max": 0.0,
+      "inference_latency_ms_max": null,
+      "extrapolation_required": true
+    },
+    "max_experiments": 8,
+    "max_duration_days": null,
+    "compute_budget_hours": null,
+    "approval_required": [],
+    "description": "用户授权忽略真实设定温度进行探索，不以实际出口冒充设定。范围为入口驱动功耗关联、来源核验、容量可辨识性与组件边界开发；缺控制时不认证设定跟踪、控制因果响应和最大能力。冷凝侧流量、蒸发入口、两侧流量与总管物理连接仍须审核，禁止333及任何填值回退。ALGO_CHILLERS_2025@rev_0001字段不足，须合法新修订及视图。2025-01-06与2025-06-16均为已观察开发日期，不得用于最终留出。数值参考冷机已支持部分边界，不代表本站拟合或B01–B21认证。保留GPT-5.6 Luna/max、每轨迹100万token授权；仅来源与数据准入满足时启动，当前不启动付费训练。",
+    "created_at": null,
+    "author": null
+  },
+  "definition_revisions": [
+    {
+      "actor": "user-authorized-operator",
+      "at": "2026-09-09T05:23:14.528609+00:00",
+      "previous_definition": {
+        "acceptance": {
+          "cvrmse_max": null,
+          "evaluated_on": "validate",
+          "extrapolation_required": true,
+          "inference_latency_ms_max": null,
+          "mape_max": null,
+          "nmbe_abs_max": null,
+          "physics_violation_rate_max": 0.0,
+          "r2_min": null
+        },
+        "approval_required": [],
+        "author": null,
+        "candidate_inputs": [
+          "ch_01.evaporator_return_t",
+          "ch_01.condenser_return_t",
+          "ch_01.evaporator_f",
+          "ch_01.condenser_f",
+          "ch_01.set_t_target"
+        ],
+        "compute_budget_hours": null,
+        "created_at": null,
+        "description": "先研究 ch_01 再推广其他冷机。状态：目标已建立，训练待数据与物理来源准入。当前候选入口是待核验白名单，不代表快照已包含或已批准。真实冷冻出水设定不得以实测出口替代；冷冻入口可从物理同一回水总管绑定，但必须独立拓扑、模式、单位、时对齐证据，禁止按编号或数值相似推定。现有 ALGO_CHILLERS_2025@rev_0001 的 evaporator_supply_t 不能作为组件输入；需建立新快照/视图及可信目录。模型采用入口+真实控制+两侧流量，研究可用换热能力和功耗，按能量守恒求实际出口及未满足负荷。历史实际负荷不等于最大能力，无额定曲线或饱和工况时容量不可辨识。先进行来源核验、既有结果复盘和边界执行器研究，准入未通过不得启动拟合或宣布认证。2025-01-06 为本轮开发核查窗口，后续不再作最终留出。禁止输出泄漏、333回退、静默补值及夹紧。依照 docs/simulation-model-research-plan.md 的 B01-B21，涵盖启停、零/负流量、缺失/非有限输入、温差反向、冻结/额定范围、能力饱和、能量守恒、单位、连续性、域外拒绝、批量一致性及优化器投机；未知不是通过。当前统一冷机边界执行尚未支持，必须先补齐。精度门槛待合法基线确定，不沿用旧模型不同数据/评估面的分数。后续采用已授权 GPT-5.6 Luna / max，每候选轨迹100万token；只有准入通过后才启动真实训练。",
+        "goal_id": "RG-0033",
+        "max_duration_days": null,
+        "max_experiments": 8,
+        "model_types": {
+          "data": true,
+          "hybrid": true,
+          "physics": true
+        },
+        "name": "CH01准稳态冷机组件研发：入口驱动功耗与换热能力",
+        "object_model": "chiller.v2",
+        "purpose": "simulation_component_research",
+        "target": "power"
+      },
+      "reason": "用户最新决定：设定缺失不再阻断所有探索，保留缺控制的不可辨识性限制"
+    },
+    {
+      "previous_definition": {
+        "acceptance": {
+          "cvrmse_max": null,
+          "evaluated_on": "validate",
+          "extrapolation_required": true,
+          "inference_latency_ms_max": null,
+          "mape_max": null,
+          "nmbe_abs_max": null,
+          "physics_violation_rate_max": 0.0,
+          "r2_min": null
+        },
+        "approval_required": [],
+        "author": null,
+        "candidate_inputs": [
+          "ch_01.evaporator_return_t",
+          "ch_01.condenser_return_t",
+          "ch_01.evaporator_f",
+          "ch_01.condenser_f"
+        ],
+        "compute_budget_hours": null,
+        "created_at": null,
+        "description": "用户授权忽略真实设定温度进行探索，不以实际出口冒充设定。范围为入口驱动功耗关联、来源核验、容量可辨识性与组件边界开发；缺控制时不认证设定跟踪、控制因果响应和最大能力。冷凝侧流量、蒸发入口、两侧流量与总管物理连接仍须审核，禁止333及任何填值回退。ALGO_CHILLERS_2025@rev_0001字段不足，须合法新修订及视图。2025-01-06与2025-06-16均为已观察开发日期，不得用于最终留出。数值参考冷机已支持部分边界，不代表本站拟合或B01–B21认证。保留GPT-5.6 Luna/max、每轨迹100万token授权；仅来源与数据准入满足时启动，当前不启动付费训练。",
+        "goal_id": "RG-0033",
+        "max_duration_days": null,
+        "max_experiments": 8,
+        "model_types": {
+          "data": true,
+          "hybrid": true,
+          "physics": true
+        },
+        "name": "CH01冷机探索：无实测控制条件下的入口功耗与可辨识性",
+        "object_model": "chiller.v2",
+        "purpose": "exploratory_chiller_research",
+        "target": "power"
+      },
+      "actor": "user-authorized-operator",
+      "reason": "保留既有热组件门禁兼容性；以不含真实设定的声明输入明确限定无控制探索范围，避免旧服务按purpose跳过来源门禁",
+      "at": "2026-09-09T05:31:46.081973+00:00"
+    }
+  ],
+  "id": "RG-0033",
+  "kind": "goal",
+  "name": "CH01冷机探索：无实测控制条件下的入口功耗与可辨识性",
+  "refs": {},
+  "status": "active",
+  "transitions": [
+    {
+      "actor": "codex",
+      "at": "2026-09-09T03:33:59.139543+00:00",
+      "error": null,
+      "from": null,
+      "inputs": [],
+      "outputs": [],
+      "reason": "工具层创建 Research Goal",
+      "to": "active"
+    }
+  ]
+}

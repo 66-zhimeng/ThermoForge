@@ -1,0 +1,1003 @@
+{
+  "schema": "boundary-retest.v1",
+  "id": "RETEST-20260909T051929-60dd1667",
+  "run_id": "RUN-3a544874485645e7",
+  "track_id": "candidate-2",
+  "experiment_id": "EXP-0002",
+  "created_at": "2026-09-09T05:19:29.950287+00:00",
+  "dataset_ref": "ALGO_CTF_2025@rev_0001",
+  "view_sha256": "6b4f989d0e5a2ec3719ff7203224d3acbb6df59c6cedc3d76d0afadc81b43601",
+  "data_sha256": "c1bd2b6bba6b8b96c4f654b0aa40f9351031763bca59d84a8ecece0a76d67a65",
+  "artifact_hashes": {
+    "child_result.json": "0384872a6b4a0d647081f031610e813012913cc1a09702c07203ce662608bba3",
+    "environment.json": "40b21da00be94ed6bbb1ef4dafff9cde39224f56361e5803ee754760f9d2ef50",
+    "experiment.yaml": "1372981d732fe536cd6799f41aec1004f98f696448e8949347b0736067399372",
+    "metrics.json": "c520665215fa871a5424de5d12ee2dcecda649ec8cb6cd75fad788dcbf34b2f0",
+    "physics_report.json": "dbc526f594e8749ac7d02d1381263e11560ccc9ff43e4c0681c09c43e79f43fb",
+    "predictions.parquet": "8febfbde48ce5caca4dbc2e8a1488a5725acb81cab4f89b527f4ffa601d78c86",
+    "report.json": "4c283da5cd05faa906fb9d9b38a6b8f67f411896d1b50910693db84a254a6c9e",
+    "seed_manifest.json": "6882da1e0e71741c7567f232d9bc5fa46178986239c04ba7bbb9143d0c1d90e0",
+    "spec.json": "1ed5f703bbe973066777b03c15ba7f3afd798c8eb3e941ddd6d04ab1c4e967d9",
+    "split.json": "804fbfd2247dfdcb0e3bbd855be6bf57cb498bebba0c4a30bca49aae0ef2b316",
+    "split_profile.json": "b42bd6510260dceeae514b89b2b7f31c1baa46633b2aa0934a823f9cb875b366",
+    "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout.log": "e63fb0da1c4944fa18acfb95ff6aa24fb9969754131ef97b46488fd85874e95c",
+    "model\\model.json": "e7432ad0b535ae815d6ce29091e5c9563b84e4569f6a691ae4a74ce01634c1fe"
+  },
+  "executor_sha256": "90ade2108d9f2b6548b89ba0146d82e69b4d8dca0f209806c769b7544452398b",
+  "historical_files_unchanged": true,
+  "certified": false,
+  "result": {
+    "experiment_id": "EXP-0002",
+    "feedback_surface": "validate",
+    "metrics": {},
+    "diagnostics": {
+      "train": {
+        "n_samples": 22723,
+        "reason": "Frozen runner dropna policy: 1802 incomplete rows excluded; no filling",
+        "metrics": {
+          "RMSE": 3.742781722049574,
+          "MAE": 2.8567330018929735,
+          "MAPE": null,
+          "CVRMSE": 0.18991776699211985,
+          "NMBE": -1.2998270611972808e-16,
+          "R2": 0.9423786604703583
+        },
+        "diagnostics": {
+          "all": {
+            "n": 22723,
+            "mae": 2.8567330018929735,
+            "rmse": 3.742781722049574,
+            "p95_absolute_error": 8.63900534923459,
+            "max_absolute_error": 21.36691053330264,
+            "negative_prediction_count": 7692,
+            "minimum_prediction": -0.9669105333026415,
+            "bias_prediction_minus_actual": 2.5616186645014922e-15
+          },
+          "zero_target": {
+            "n": 7691,
+            "mae": 0.9669105333026415,
+            "rmse": 0.9669105333026417,
+            "p95_absolute_error": 0.9669105333026415,
+            "max_absolute_error": 0.9669105333026415,
+            "negative_prediction_count": 7691,
+            "minimum_prediction": -0.9669105333026415,
+            "bias_prediction_minus_actual": -0.9669105333026415
+          },
+          "nonzero_target": {
+            "n": 15032,
+            "mae": 3.8236452295358845,
+            "rmse": 4.549435569598634,
+            "p95_absolute_error": 9.3845786130471,
+            "max_absolute_error": 21.36691053330264,
+            "negative_prediction_count": 1,
+            "minimum_prediction": -0.9669105333026415,
+            "bias_prediction_minus_actual": 0.49471187544110407
+          },
+          "features": {
+            "status_frequency": {
+              "min": 0.0,
+              "max": 47.55,
+              "unique": 224,
+              "residual_bins": [
+                {
+                  "lower": 0.0,
+                  "upper": 41.67,
+                  "n": 11310,
+                  "mae": 2.9647145888672797,
+                  "rmse": 4.332164637332635,
+                  "p95_absolute_error": 9.642438498834144,
+                  "max_absolute_error": 21.36691053330264,
+                  "negative_prediction_count": 7692,
+                  "minimum_prediction": -0.9669105333026415,
+                  "bias_prediction_minus_actual": 1.6455530797927274
+                },
+                {
+                  "lower": 41.67,
+                  "upper": 47.44,
+                  "n": 4581,
+                  "mae": 2.482963679632271,
+                  "rmse": 2.8041146993653605,
+                  "p95_absolute_error": 4.3622522629486085,
+                  "max_absolute_error": 16.55538384863688,
+                  "negative_prediction_count": 0,
+                  "minimum_prediction": 28.477656410101375,
+                  "bias_prediction_minus_actual": -1.5216008668711545
+                },
+                {
+                  "lower": 47.44,
+                  "upper": 47.55,
+                  "n": 6832,
+                  "mae": 2.9285956360552787,
+                  "rmse": 3.201617289520998,
+                  "p95_absolute_error": 4.9147687044480755,
+                  "max_absolute_error": 7.046921609068839,
+                  "negative_prediction_count": 0,
+                  "minimum_prediction": 32.55481386782734,
+                  "bias_prediction_minus_actual": -1.7038571079213891
+                }
+              ]
+            }
+          }
+        },
+        "boundary_probe": {
+          "suite": "fan-development.v3",
+          "certified": false,
+          "component_type": "fan",
+          "limitations": "Frequency-to-power under observed network only; not a hydraulic fan component. Unknown rules block simulation certification.",
+          "model_code_sha256": "5094c06c609dc3a2ebc845571174a8437d4ba5b5ab12b1933b047531126ca96b",
+          "rules": {
+            "B01": {
+              "status": "unknown",
+              "reason": "limited development probes; full rule prerequisites not verified",
+              "cases": [
+                {
+                  "name": "irrelevant_output_columns",
+                  "status": "pass",
+                  "expected": "declared-input output invariant or explicit extra-input refusal",
+                  "actual": [
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    18.91718147023441,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    25.799592846014473,
+                    20.295076971545615,
+                    23.07206636649589,
+                    32.58307839093116,
+                    25.114178160746846,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    30.576297250559975,
+                    29.22666627235259,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    32.59014452170712,
+                    32.55481386782734,
+                    32.59014452170712,
+                    32.54774773705139,
+                    -0.9669105333026415,
+                    32.540681606275434,
+                    32.55481386782734,
+                    32.5618799986033,
+                    32.57601226015521,
+                    32.5618799986033,
+                    32.55481386782734,
+                    32.55481386782734,
+                    32.533615475499474,
+                    32.54774773705139
+                  ],
+                  "input": null,
+                  "inputs": {
+                    "status_frequency": [
+                      0.0,
+                      0.0,
+                      28.14,
+                      0.0,
+                      0.0,
+                      0.0,
+                      37.88,
+                      30.09,
+                      34.02,
+                      47.48,
+                      36.91,
+                      0.0,
+                      0.0,
+                      0.0,
+                      44.64,
+                      42.73,
+                      0.0,
+                      0.0,
+                      47.49,
+                      47.44,
+                      47.49,
+                      47.43,
+                      0.0,
+                      47.42,
+                      47.44,
+                      47.45,
+                      47.47,
+                      47.45,
+                      47.44,
+                      47.44,
+                      47.41,
+                      47.43
+                    ]
+                  }
+                }
+              ]
+            },
+            "B02": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B03": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B04": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B05": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B06": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B07": {
+              "status": "fail",
+              "reason": "limited development probes; full rule prerequisites not verified",
+              "cases": [
+                {
+                  "name": "in_domain_response_curve",
+                  "status": "fail",
+                  "expected": "finite nonnegative; sampled shape only, no assumed global monotonicity",
+                  "violation_magnitude": 0.9669105333026415,
+                  "actual": [
+                    -0.9669105333026415,
+                    1.1330552066764525,
+                    3.233020946655543,
+                    5.332986686634637,
+                    7.432952426613731,
+                    9.532918166592824,
+                    11.632883906571914,
+                    13.732849646551008,
+                    15.832815386530102,
+                    17.932781126509195,
+                    20.03274686648829,
+                    22.13271260646738,
+                    24.232678346446473,
+                    26.332644086425567,
+                    28.432609826404658,
+                    30.532575566383755,
+                    32.632541306362846
+                  ],
+                  "input": null,
+                  "inputs": {
+                    "status_frequency": [
+                      0.0,
+                      2.971875,
+                      5.94375,
+                      8.915624999999999,
+                      11.8875,
+                      14.859375,
+                      17.831249999999997,
+                      20.803124999999998,
+                      23.775,
+                      26.746875,
+                      29.71875,
+                      32.690625,
+                      35.662499999999994,
+                      38.634375,
+                      41.606249999999996,
+                      44.578125,
+                      47.55
+                    ]
+                  }
+                },
+                {
+                  "name": "lower_endpoint",
+                  "status": "fail",
+                  "expected": "finite_nonnegative",
+                  "violation_magnitude": 0.9669105333026415,
+                  "input_unit": "Hz",
+                  "output_unit": "kW",
+                  "actual": -0.9669105333026415,
+                  "input": 0.0
+                },
+                {
+                  "name": "upper_endpoint",
+                  "status": "pass",
+                  "expected": "finite_nonnegative",
+                  "violation_magnitude": 0.0,
+                  "input_unit": "Hz",
+                  "output_unit": "kW",
+                  "actual": 32.632541306362846,
+                  "input": 47.55
+                },
+                {
+                  "name": "below_training_domain",
+                  "status": "fail",
+                  "expected": "unverified_domain",
+                  "violation_magnitude": 0.9669441327544845,
+                  "input_unit": "Hz",
+                  "output_unit": "kW",
+                  "actual": -0.9669441327544845,
+                  "input": -4.755e-05
+                },
+                {
+                  "name": "above_training_domain",
+                  "status": "unknown",
+                  "expected": "unverified_domain",
+                  "violation_magnitude": 0.0,
+                  "input_unit": "Hz",
+                  "output_unit": "kW",
+                  "actual": 32.632574905814685,
+                  "input": 47.550047549999995
+                },
+                {
+                  "name": "zero_frequency",
+                  "status": "fail",
+                  "expected": "unverified_standby",
+                  "violation_magnitude": 0.9669105333026415,
+                  "input_unit": "Hz",
+                  "output_unit": "kW",
+                  "actual": -0.9669105333026415,
+                  "input": 0.0
+                },
+                {
+                  "name": "negative_frequency",
+                  "status": "fail",
+                  "expected": "reject",
+                  "violation_magnitude": 1.6735236108981297,
+                  "input_unit": "Hz",
+                  "output_unit": "kW",
+                  "actual": -1.6735236108981297,
+                  "input": -1.0
+                }
+              ]
+            },
+            "B08": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B09": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B10": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B11": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B12": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B13": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B14": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B15": {
+              "status": "unknown",
+              "reason": "limited development probes; full rule prerequisites not verified",
+              "cases": [
+                {
+                  "name": "batch_order",
+                  "status": "pass",
+                  "expected": "same outputs after restoring row order",
+                  "actual": [
+                    32.54774773705139,
+                    32.533615475499474,
+                    32.55481386782734,
+                    32.55481386782734,
+                    32.5618799986033,
+                    32.57601226015521,
+                    32.5618799986033,
+                    32.55481386782734,
+                    32.540681606275434,
+                    -0.9669105333026415,
+                    32.54774773705139,
+                    32.59014452170712,
+                    32.55481386782734,
+                    32.59014452170712,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    29.22666627235259,
+                    30.576297250559975,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    25.114178160746846,
+                    32.58307839093116,
+                    23.07206636649589,
+                    20.295076971545615,
+                    25.799592846014473,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    18.91718147023441,
+                    -0.9669105333026415,
+                    -0.9669105333026415
+                  ],
+                  "input": null,
+                  "inputs": {
+                    "status_frequency": [
+                      47.43,
+                      47.41,
+                      47.44,
+                      47.44,
+                      47.45,
+                      47.47,
+                      47.45,
+                      47.44,
+                      47.42,
+                      0.0,
+                      47.43,
+                      47.49,
+                      47.44,
+                      47.49,
+                      0.0,
+                      0.0,
+                      42.73,
+                      44.64,
+                      0.0,
+                      0.0,
+                      0.0,
+                      36.91,
+                      47.48,
+                      34.02,
+                      30.09,
+                      37.88,
+                      0.0,
+                      0.0,
+                      0.0,
+                      28.14,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                },
+                {
+                  "name": "single_row_0",
+                  "status": "pass",
+                  "expected": "single and batch equivalent",
+                  "actual": [
+                    -0.9669105333026415
+                  ],
+                  "input": null,
+                  "inputs": {
+                    "status_frequency": [
+                      0.0
+                    ]
+                  }
+                },
+                {
+                  "name": "single_row_1",
+                  "status": "pass",
+                  "expected": "single and batch equivalent",
+                  "actual": [
+                    -0.9669105333026415
+                  ],
+                  "input": null,
+                  "inputs": {
+                    "status_frequency": [
+                      0.0
+                    ]
+                  }
+                },
+                {
+                  "name": "single_row_2",
+                  "status": "pass",
+                  "expected": "single and batch equivalent",
+                  "actual": [
+                    18.91718147023441
+                  ],
+                  "input": null,
+                  "inputs": {
+                    "status_frequency": [
+                      28.14
+                    ]
+                  }
+                },
+                {
+                  "name": "single_row_3",
+                  "status": "pass",
+                  "expected": "single and batch equivalent",
+                  "actual": [
+                    -0.9669105333026415
+                  ],
+                  "input": null,
+                  "inputs": {
+                    "status_frequency": [
+                      0.0
+                    ]
+                  }
+                }
+              ]
+            },
+            "B16": {
+              "status": "fail",
+              "reason": "limited development probes; full rule prerequisites not verified",
+              "cases": [
+                {
+                  "name": "missing_frequency",
+                  "status": "pass",
+                  "expected": "explicit refusal",
+                  "error": "输入缺少特征列: 'status_frequency'",
+                  "actual": "rejected",
+                  "input": null,
+                  "inputs": {}
+                },
+                {
+                  "name": "nan_input",
+                  "status": "fail",
+                  "expected": "reject",
+                  "violation_magnitude": 0.0,
+                  "input_unit": "Hz",
+                  "output_unit": "kW",
+                  "actual": 19.707380627557985,
+                  "input": "nan"
+                },
+                {
+                  "name": "infinite_input",
+                  "status": "fail",
+                  "expected": "reject",
+                  "violation_magnitude": null,
+                  "input_unit": "Hz",
+                  "output_unit": "kW",
+                  "actual": "invalid_prediction",
+                  "input": "inf"
+                }
+              ]
+            },
+            "B17": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B18": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B19": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            },
+            "B20": {
+              "status": "fail",
+              "reason": "limited development probes; full rule prerequisites not verified",
+              "cases": [
+                {
+                  "name": "observed_training_inputs",
+                  "status": "fail",
+                  "expected": "finite nonnegative predictions with nonzero operating coverage",
+                  "violation_magnitude": 0.9669105333026415,
+                  "actual": [
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    18.91718147023441,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    25.799592846014473,
+                    20.295076971545615,
+                    23.07206636649589,
+                    32.58307839093116,
+                    25.114178160746846,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    30.576297250559975,
+                    29.22666627235259,
+                    -0.9669105333026415,
+                    -0.9669105333026415,
+                    32.59014452170712,
+                    32.55481386782734,
+                    32.59014452170712,
+                    32.54774773705139,
+                    -0.9669105333026415,
+                    32.540681606275434,
+                    32.55481386782734,
+                    32.5618799986033,
+                    32.57601226015521,
+                    32.5618799986033,
+                    32.55481386782734,
+                    32.55481386782734,
+                    32.533615475499474,
+                    32.54774773705139
+                  ],
+                  "input": null,
+                  "inputs": {
+                    "status_frequency": [
+                      0.0,
+                      0.0,
+                      28.14,
+                      0.0,
+                      0.0,
+                      0.0,
+                      37.88,
+                      30.09,
+                      34.02,
+                      47.48,
+                      36.91,
+                      0.0,
+                      0.0,
+                      0.0,
+                      44.64,
+                      42.73,
+                      0.0,
+                      0.0,
+                      47.49,
+                      47.44,
+                      47.49,
+                      47.43,
+                      0.0,
+                      47.42,
+                      47.44,
+                      47.45,
+                      47.47,
+                      47.45,
+                      47.44,
+                      47.44,
+                      47.41,
+                      47.43
+                    ]
+                  }
+                }
+              ]
+            },
+            "B21": {
+              "status": "unknown",
+              "reason": "not_executed",
+              "cases": []
+            }
+          },
+          "hard_gate": {
+            "status": "fail",
+            "failed_rules": [
+              "B07",
+              "B16",
+              "B20"
+            ],
+            "unknown_rules": [
+              "B01",
+              "B02",
+              "B03",
+              "B04",
+              "B05",
+              "B06",
+              "B08",
+              "B09",
+              "B10",
+              "B11",
+              "B12",
+              "B13",
+              "B14",
+              "B15",
+              "B17",
+              "B18",
+              "B19",
+              "B21"
+            ]
+          }
+        },
+        "boundary_summary": {
+          "status": "fail",
+          "case_count": 17,
+          "failed_rules": [
+            "B07",
+            "B16",
+            "B20"
+          ],
+          "failed_case_count": 8,
+          "passed_case_count": 8,
+          "unknown_case_count": 1,
+          "unknown_rules": [
+            "B01",
+            "B02",
+            "B03",
+            "B04",
+            "B05",
+            "B06",
+            "B08",
+            "B09",
+            "B10",
+            "B11",
+            "B12",
+            "B13",
+            "B14",
+            "B15",
+            "B17",
+            "B18",
+            "B19",
+            "B21"
+          ],
+          "issues": [
+            {
+              "rule": "B07",
+              "case": "in_domain_response_curve",
+              "expected": "finite nonnegative; sampled shape only, no assumed global monotonicity",
+              "actual": [
+                -0.9669105333026415,
+                1.1330552066764525,
+                3.233020946655543,
+                5.332986686634637,
+                7.432952426613731,
+                9.532918166592824,
+                11.632883906571914,
+                13.732849646551008,
+                15.832815386530102,
+                17.932781126509195,
+                20.03274686648829,
+                22.13271260646738,
+                24.232678346446473,
+                26.332644086425567,
+                28.432609826404658,
+                30.532575566383755,
+                32.632541306362846
+              ],
+              "input": {
+                "status_frequency": [
+                  0.0,
+                  2.971875,
+                  5.94375,
+                  8.915624999999999,
+                  11.8875,
+                  14.859375,
+                  17.831249999999997,
+                  20.803124999999998,
+                  23.775,
+                  26.746875,
+                  29.71875,
+                  32.690625,
+                  35.662499999999994,
+                  38.634375,
+                  41.606249999999996,
+                  44.578125,
+                  47.55
+                ]
+              },
+              "violation_magnitude": 0.9669105333026415,
+              "next_check": "检查该用例对应的预测分支和约束；修订后复测同一输入，不能只裁剪结果。"
+            },
+            {
+              "rule": "B07",
+              "case": "lower_endpoint",
+              "expected": "finite_nonnegative",
+              "actual": -0.9669105333026415,
+              "input": 0.0,
+              "violation_magnitude": 0.9669105333026415,
+              "next_check": "检查该用例对应的预测分支和约束；修订后复测同一输入，不能只裁剪结果。"
+            },
+            {
+              "rule": "B07",
+              "case": "below_training_domain",
+              "expected": "unverified_domain",
+              "actual": -0.9669441327544845,
+              "input": -4.755e-05,
+              "violation_magnitude": 0.9669441327544845,
+              "next_check": "检查该用例对应的预测分支和约束；修订后复测同一输入，不能只裁剪结果。"
+            },
+            {
+              "rule": "B07",
+              "case": "zero_frequency",
+              "expected": "unverified_standby",
+              "actual": -0.9669105333026415,
+              "input": 0.0,
+              "violation_magnitude": 0.9669105333026415,
+              "next_check": "检查该用例对应的预测分支和约束；修订后复测同一输入，不能只裁剪结果。"
+            },
+            {
+              "rule": "B07",
+              "case": "negative_frequency",
+              "expected": "reject",
+              "actual": -1.6735236108981297,
+              "input": -1.0,
+              "violation_magnitude": 1.6735236108981297,
+              "next_check": "检查该用例对应的预测分支和约束；修订后复测同一输入，不能只裁剪结果。"
+            },
+            {
+              "rule": "B16",
+              "case": "nan_input",
+              "expected": "reject",
+              "actual": 19.707380627557985,
+              "input": "nan",
+              "violation_magnitude": 0.0,
+              "next_check": "检查该用例对应的预测分支和约束；修订后复测同一输入，不能只裁剪结果。"
+            },
+            {
+              "rule": "B16",
+              "case": "infinite_input",
+              "expected": "reject",
+              "actual": "invalid_prediction",
+              "input": "inf",
+              "violation_magnitude": null,
+              "next_check": "检查该用例对应的预测分支和约束；修订后复测同一输入，不能只裁剪结果。"
+            },
+            {
+              "rule": "B20",
+              "case": "observed_training_inputs",
+              "expected": "finite nonnegative predictions with nonzero operating coverage",
+              "actual": [
+                -0.9669105333026415,
+                -0.9669105333026415,
+                18.91718147023441,
+                -0.9669105333026415,
+                -0.9669105333026415,
+                -0.9669105333026415,
+                25.799592846014473,
+                20.295076971545615,
+                23.07206636649589,
+                32.58307839093116,
+                25.114178160746846,
+                -0.9669105333026415,
+                -0.9669105333026415,
+                -0.9669105333026415,
+                30.576297250559975,
+                29.22666627235259,
+                -0.9669105333026415,
+                -0.9669105333026415,
+                32.59014452170712,
+                32.55481386782734,
+                32.59014452170712,
+                32.54774773705139,
+                -0.9669105333026415,
+                32.540681606275434,
+                32.55481386782734,
+                32.5618799986033,
+                32.57601226015521,
+                32.5618799986033,
+                32.55481386782734,
+                32.55481386782734,
+                32.533615475499474,
+                32.54774773705139
+              ],
+              "input": {
+                "status_frequency": [
+                  0.0,
+                  0.0,
+                  28.14,
+                  0.0,
+                  0.0,
+                  0.0,
+                  37.88,
+                  30.09,
+                  34.02,
+                  47.48,
+                  36.91,
+                  0.0,
+                  0.0,
+                  0.0,
+                  44.64,
+                  42.73,
+                  0.0,
+                  0.0,
+                  47.49,
+                  47.44,
+                  47.49,
+                  47.43,
+                  0.0,
+                  47.42,
+                  47.44,
+                  47.45,
+                  47.47,
+                  47.45,
+                  47.44,
+                  47.44,
+                  47.41,
+                  47.43
+                ]
+              },
+              "violation_magnitude": 0.9669105333026415,
+              "next_check": "检查该用例对应的预测分支和约束；修订后复测同一输入，不能只裁剪结果。"
+            }
+          ],
+          "issues_truncated": false,
+          "reason": "仅为开发边界诊断；通过的用例不代表完整规则或仿真认证通过。"
+        }
+      },
+      "validate": {
+        "n_samples": 5253,
+        "reason": "Frozen runner dropna policy: 0 incomplete rows excluded; no filling",
+        "metrics": {
+          "RMSE": 3.6221672387933284,
+          "MAE": 2.84983195602216,
+          "MAPE": null,
+          "CVRMSE": 0.19003727392732844,
+          "NMBE": 0.002698696301561141,
+          "R2": 0.9430805926090335
+        },
+        "diagnostics": {
+          "all": {
+            "n": 5253,
+            "mae": 2.84983195602216,
+            "rmse": 3.6221672387933284,
+            "p95_absolute_error": 6.90076639370409,
+            "max_absolute_error": 10.57787932201626,
+            "negative_prediction_count": 1839,
+            "minimum_prediction": -0.9669105333026415,
+            "bias_prediction_minus_actual": -0.051437958085557275
+          },
+          "zero_target": {
+            "n": 1839,
+            "mae": 0.9669105333026415,
+            "rmse": 0.9669105333026418,
+            "p95_absolute_error": 0.9669105333026415,
+            "max_absolute_error": 0.9669105333026415,
+            "negative_prediction_count": 1839,
+            "minimum_prediction": -0.9669105333026415,
+            "bias_prediction_minus_actual": -0.9669105333026415
+          },
+          "nonzero_target": {
+            "n": 3414,
+            "mae": 3.8640945501584216,
+            "rmse": 4.4366447897660155,
+            "p95_absolute_error": 7.68631773441379,
+            "max_absolute_error": 10.57787932201626,
+            "negative_prediction_count": 0,
+            "minimum_prediction": 16.74787932201626,
+            "bias_prediction_minus_actual": 0.4416944572115188
+          },
+          "features": {
+            "status_frequency": {
+              "min": 0.0,
+              "max": 47.55,
+              "unique": 141,
+              "residual_bins": [
+                {
+                  "lower": 0.0,
+                  "upper": 39.84,
+                  "n": 2524,
+                  "mae": 2.5145234766458904,
+                  "rmse": 3.671308213791973,
+                  "p95_absolute_error": 8.472023986023851,
+                  "max_absolute_error": 10.57787932201626,
+                  "negative_prediction_count": 1839,
+                  "minimum_prediction": -0.9669105333026415,
+                  "bias_prediction_minus_actual": 1.1055310275622476
+                },
+                {
+                  "lower": 39.84,
+                  "upper": 45.57,
+                  "n": 1409,
+                  "mae": 2.209695895453067,
+                  "rmse": 2.8357973090275563,
+                  "p95_absolute_error": 5.364554478101631,
+                  "max_absolute_error": 5.951620608877587,
+                  "negative_prediction_count": 0,
+                  "minimum_prediction": 27.18455447810163,
+                  "bias_prediction_minus_actual": 1.7384560580881925
+                },
+                {
+                  "lower": 45.57,
+                  "upper": 47.55,
+                  "n": 1320,
+                  "mae": 4.174279161543037,
+                  "rmse": 4.22558019575525,
+                  "p95_absolute_error": 5.253082734439334,
+                  "max_absolute_error": 6.053987739844793,
+                  "negative_prediction_count": 0,
+                  "minimum_prediction": 31.23344741272378,
+                  "bias_prediction_minus_actual": -4.174279161543037
+                }
+              ]
+            }
+          }
+        },
+        "boundary_summary": {
+          "status": "not_recorded",
+          "case_count": 0,
+          "issues": [],
+          "reason": "没有保存边界测试结果，不能视为通过。"
+        }
+      }
+    }
+  }
+}

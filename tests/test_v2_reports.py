@@ -9,6 +9,15 @@ import pytest
 from thermoforge_v2.reports import build_report, render_html, render_markdown, to_document
 
 
+def test_supplemental_retests_respect_run_and_track(snapshot):
+    snapshot['boundary_retests'] = [dict(id='OWN-RETEST',run_id='RUN-001',track_id='candidate-1',experiment_id='EXP-1',result={}),
+        dict(id='FOREIGN-RETEST',run_id='RUN-OTHER',track_id='candidate-1',experiment_id='EXP-1',result={}),
+        dict(id='PEER-RETEST',run_id='RUN-001',track_id='main',experiment_id='EXP-1',result={})]
+    text=render_markdown(build_report(snapshot,track_id='candidate-1'))
+    assert 'OWN-RETEST' in text
+    assert 'FOREIGN-RETEST' not in text and 'PEER-RETEST' not in text
+
+
 @pytest.fixture()
 def snapshot():
     return {

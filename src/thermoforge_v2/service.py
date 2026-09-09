@@ -173,6 +173,10 @@ class ResearchService:
     def get_report(self, run_id, track_id=None):
         from .reports import build_report, render_html, render_markdown
         snapshot = self.store.snapshot(run_id)
+        from thermoforge_research.boundary_retest import load_retests
+        snapshot['boundary_retests'] = [r for t in snapshot.get('tracks', [])
+            if t.get('research_root') and (track_id is None or t['track_id'] == track_id)
+            for r in load_retests(t['research_root'], run_id, t['track_id'])]
         # 外部报告入口可以读取最终留出，内部六个 Codex 永远不调用本入口。
         if snapshot["run"]["status"] in {"completed", "cancelled"}:
             with self._report_lock:

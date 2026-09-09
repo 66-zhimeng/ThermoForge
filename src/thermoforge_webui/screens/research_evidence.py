@@ -1,5 +1,13 @@
 """Operator-facing evidence review; mutations go through the local service."""
 import streamlit as st
+import json
+
+
+def issue_table_rows(issues):
+    # Actual results can be a scalar, vector, rejection string or thermal object.
+    # Arrow columns cannot mix those types; keep the full structures in the JSON panel.
+    return [{**row, **{k: json.dumps(row.get(k), ensure_ascii=False) for k in ('actual', 'input')}}
+            for row in issues]
 
 
 def render_history(client, run_id, tracks):
@@ -87,7 +95,7 @@ def render_diagnostics(jobs, run_id):
         else:
             st.caption(f"执行用例 {summary['case_count']} · 失败 {summary['failed_case_count']} · 未知 {summary['unknown_case_count']}；仅为开发测试。")
             if summary["issues"]:
-                st.dataframe(summary["issues"], hide_index=True, width="stretch")
+                st.dataframe(issue_table_rows(summary["issues"]), hide_index=True, width="stretch")
             if summary.get("unknown_rules"):
                 st.caption("证据不足的规则：" + ", ".join(summary["unknown_rules"]))
         if probe:
@@ -101,9 +109,17 @@ def render_diagnostics(jobs, run_id):
             cases = [{"rule": rule, **case} for rule, value in (probe.get("rules") or {}).items()
                      for case in value.get("cases", [])] or probe.get("cases", [])
             if cases:
+                for case in cases:
+                    if case.get('name') == 'in_domain_response_curve':
+                        inputs = case.get('inputs', {}).get('status_frequency', [])
+                        outputs = case.get('actual')
+                        if isinstance(outputs, list) and len(inputs) == len(outputs):
+                            import pandas as pd
+                            st.caption('实际模型响应采样：频率 Hz → 功率 kW；不假定全域单调。')
+                            st.line_chart(pd.DataFrame({'频率 Hz': inputs, '功率 kW': outputs}).set_index('频率 Hz'))
                 with st.expander(f"{label} · 完整边界输入与输出"):
                     st.json(cases, expanded=True)
-        st.json(part, expanded=True)
+        st.json(part, expanded=False)
     for key in ("bias", "generalization_gap", "physics", "boundary_probe", "device_boundaries"):
         if key in diagnostics:
             st.write(key)

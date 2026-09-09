@@ -12,12 +12,32 @@ def catalog_path(root, dataset_ref):
     return Path(root) / "physical_catalogs" / (hashlib.sha256(dataset_ref.encode()).hexdigest() + ".json")
 
 
+def guard_observed_development_dates(goal, timestamps, test_indices, holdout_objects=()):
+    """Previously inspected site dates may never become final evaluation data."""
+    if goal.get('goal_id') != 'RG-0033':
+        return
+    from zoneinfo import ZoneInfo
+    dates = {'2025-01-06', '2025-06-16'}
+    inspected = [i for i, t in enumerate(timestamps)
+                 if t.astimezone(ZoneInfo('Asia/Shanghai')).date().isoformat() in dates]
+    if set(inspected) & set(test_indices) or (inspected and holdout_objects):
+        raise ValueError('RG-0033: 2025-01-06 与 2025-06-16 已作为开发数据观察，不能进入最终时间/设备留出')
+
+
 def assess_physical_admission(ctx, goal, view, variables, *, catalog_override=None):
     goal = goal.model_dump(mode="json") if hasattr(goal, "model_dump") else goal
     thermal = any(x in goal.get("object_model", "") for x in ("chiller", "heat_exchanger", "cooling_tower")) and "fan" not in goal.get("object_model", "")
-    required = thermal and goal.get("purpose") == "simulation_component_research"
+    declared_control = any(str(x).rsplit('.', 1)[-1] in {'set_t_target', 't_chw_set'}
+                           for x in goal.get('candidate_inputs', []))
+    exploratory = thermal and 'chiller' in goal.get('object_model', '') and (
+        goal.get('purpose') == 'exploratory_chiller_research' or
+        (goal.get('purpose') == 'simulation_component_research' and not declared_control))
+    required = thermal and (goal.get("purpose") == "simulation_component_research" or exploratory)
     metadata = {v["variable_id"]: v for v in variables}
     rows, blockers = [], []
+    if exploratory and any(str(x).rsplit('.', 1)[-1] in {'set_t_target', 'evaporator_supply_t', 't_chw_out'}
+                           for x in view.get('features', [])):
+        blockers.append('无控制探索不得使用未核实设定或本机实际出口作为输入。')
     bindings = resolve_feature_sources(view, view["objects"])
     path = catalog_path(ctx.research_root, view["dataset"])
     catalog = catalog_override if catalog_override is not None else (json.loads(path.read_text(encoding="utf-8")) if path.exists() else None)
@@ -39,7 +59,7 @@ def assess_physical_admission(ctx, goal, view, variables, *, catalog_override=No
                    "source_kind": var.get("source_kind", "unknown"), "status": "metadata_only"}
             if not var:
                 row.update(status="blocked", reason="来源变量不存在于冻结数据修订")
-            elif source in forbidden:
+            elif source in forbidden or (exploratory and source.rsplit('.', 1)[-1] in {'set_t_target', 'evaporator_supply_t', 't_chw_out'}):
                 row.update(status="blocked", reason="输入引用目标或已登记出口别名")
             elif required:
                 port = spec.get("roles", {}).get(alias)
@@ -61,6 +81,9 @@ def assess_physical_admission(ctx, goal, view, variables, *, catalog_override=No
             if not (label.get("evidence") and label.get("role") == "training_label" and label.get("verified") is True):
                 blockers.append(f"{obj}.{view['target']}: 缺少标签独立性与物理含义审核证据")
     return {"status": "blocked" if blockers else "ready" if required else "limited_scope",
+            "research_scope": 'exploratory_without_observed_control' if exploratory else 'original_goal_scope',
+            "control_identifiability": 'unknown; no setpoint tracking, causal control response or maximum-capacity certification' if exploratory else 'requires_scope_evidence',
+            "observed_development_dates": ['2025-01-06', '2025-06-16'] if exploratory else [],
             "required": required, "dataset_ref": view["dataset"], "goal_id": goal.get("goal_id"),
             "rows": rows, "blockers": list(dict.fromkeys(blockers)), "bindings": frozen,
             "catalog_sha256": hashlib.sha256(json.dumps(catalog, sort_keys=True).encode()).hexdigest() if catalog else None,
