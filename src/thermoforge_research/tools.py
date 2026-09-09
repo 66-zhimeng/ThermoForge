@@ -1677,6 +1677,21 @@ def tf_experiment_run(
     y_floor: float | None = None,
     timeout_seconds: float | None = None,
 ) -> dict[str, Any]:
+    """执行已登记的实验（子进程隔离），档案由服务端读取，不能由研究智能体提供。"""
+    return _tf_experiment_run_with_snapshot(ctx, experiment_id, purge_seconds=purge_seconds,
+        embargo_seconds=embargo_seconds, y_floor=y_floor, timeout_seconds=timeout_seconds)
+
+
+def _tf_experiment_run_with_snapshot(
+    ctx: ToolContext,
+    experiment_id: str,
+    *,
+    purge_seconds: float = 0.0,
+    embargo_seconds: float = DEFAULT_EMBARGO_SECONDS,
+    y_floor: float | None = None,
+    timeout_seconds: float | None = None,
+    device_snapshot: dict | None = None,
+) -> dict[str, Any]:
     """执行已登记的实验（子进程隔离），返回结构化指标摘要。"""
     tool = "tf_experiment_run"
     try:
@@ -1686,7 +1701,7 @@ def tf_experiment_run(
             exp, research_root=ctx.research_root, vault_root=ctx.vault_root,
             ledger=ctx.ledger, purge_seconds=purge_seconds,
             embargo_seconds=embargo_seconds, y_floor=y_floor,
-            actor=ctx.actor, timeout_seconds=timeout_seconds,
+            actor=ctx.actor, timeout_seconds=timeout_seconds, device_snapshot=device_snapshot,
         )
     except (KeyError, ValidationError, ValueError, ResearchError) as exc:
         return _error_envelope(ctx, tool, exc,
@@ -1968,6 +1983,7 @@ def tf_model_publish(
             input_sources={source: {**by_id[source], "object_model_id": object_models[by_id[source]["object_id"]]}
                            for source in sorted(source_ids)})
     research_lineage = {
+        "device_snapshot": report.get("device_snapshot"),
         "goal_id": goal_id,
         "hypothesis_id": report.get("hypothesis_id"),
         "experiment_id": experiment_id,

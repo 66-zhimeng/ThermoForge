@@ -419,6 +419,10 @@ def run(spec_path: Path) -> dict[str, Any]:
                 component_type = next(iter(object_types)) if len(object_types) == 1 else "mixed_or_unknown"
                 metrics_doc["surfaces"][surface]["boundary_probe"] = run_device_boundaries(
                     model, _model_frame(train_df, features), features, target, component_type=component_type)
+                from thermoforge_v2.device_constraints import evaluate_profile_constraints
+                probe = metrics_doc["surfaces"][surface]["boundary_probe"]
+                evaluate_profile_constraints(probe, spec.get("device_snapshot"), model,
+                                             _model_frame(train_df, features), target)
 
         prediction_frames.append(pd.DataFrame({
             "surface": surface,

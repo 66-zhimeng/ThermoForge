@@ -152,6 +152,8 @@ def _create(client, preparation: dict[str, Any]) -> None:
         st.caption("独立探索全程保留各自的研究路线，结题后统一比较。")
     else:
         st.caption("先独立完成首轮方案和实验反馈，再由主智能体分享有依据的结果。")
+    from .devices import profile_selector
+    device_config = profile_selector()
     with st.form("v2_create_run"):
         left, right = st.columns(2)
         goal_id = left.selectbox("研究目标", list(goals), format_func=goals.get, key="v2_create_goal")
@@ -207,7 +209,7 @@ def _create(client, preparation: dict[str, Any]) -> None:
         except (ValueError, TypeError) as exc:
             st.error(f"共同基线方案无效，请修正后启动：{exc}")
             return
-    config = {"goal_id": goal_id, "dataset_ref": dataset_ref, "candidates": candidates,
+    config = {**device_config, "goal_id": goal_id, "dataset_ref": dataset_ref, "candidates": candidates,
               "research_mode": "autonomous", "reuse_experiments": bool(reuse and strategy != "independent"),
               "objective_mode": objective_mode, "objective_metric": objective_metric,
               "baseline_model": baseline_model, "min_improvement": float(min_improvement) / 100.0,

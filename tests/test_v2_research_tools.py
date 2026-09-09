@@ -67,6 +67,42 @@ def test_protocol_freezes_comparable_data_seed_and_search_surface(setup):
         prepare_protocol(ctx, cfg)
 
 
+def test_device_profile_reaches_real_experiment_and_remains_frozen(setup):
+    from thermoforge_v2.device_profiles import ProfileStore
+    ctx, store, run_id, tools = setup
+    profiles = ProfileStore(ctx.research_root)
+    config = store.get_run(run_id)["config"]
+    original = tools.protocol
+    devices = [profiles.save("device", {"name": identity, "device_type": "chiller", "parameters": {},
+               "namespace": config["dataset_ref"].split("@")[0], "external_id": identity})
+               for identity in original["view_definition"]["objects"]]
+    profile = profiles.save("config", {"name": "test frozen config", "device_type": "chiller",
+        "device_ids": [d["id"] for d in devices], "inputs": original["view_definition"]["features"],
+        "target": TARGET, "goal_id": config["goal_id"]})
+    frozen = profiles.freeze(config_id=profile["id"])
+    config.update(device_config_id=profile["id"], device_snapshot_sha256=frozen["sha256"])
+    protocol = prepare_protocol(ctx, config)
+    run_id = store.create_run(config, protocol, "profile-run")["run_id"]
+    store.update_run(run_id, {"status": "running"})
+    store.create_track(run_id, "candidate_1", "candidate",
+                       research_root=str(ctx.research_root / "profile-track"),
+                       workspace=str(ctx.research_root / "profile-workspace"))
+    tools = ResearchTools(store, ctx, run_id, "candidate_1")
+    profiles.save("device", {**devices[0], "name": "changed after freeze"}, identity=devices[0]["id"], expected_revision=1)
+    with pytest.raises(ValueError, match="已改变"):
+        prepare_protocol(ctx, config)
+    result = experiment(tools, idea(tools), key="profile-experiment")
+    assert result["ok"], result
+    paths = list((tools.ctx.research_root / "experiments").glob("*/spec.json"))
+    assert len(paths) == 1
+    spec = json.loads(paths[0].read_text(encoding="utf-8"))
+    report = json.loads(paths[0].with_name("report.json").read_text(encoding="utf-8"))
+    assert spec["device_snapshot"] == frozen == report["device_snapshot"]
+    probe = report["metrics"]["surfaces"]["train"]["boundary_probe"]
+    assert probe["device_profiles"]["sha256"] == frozen["sha256"]
+    assert probe["device_profiles"]["rules"]
+
+
 def test_protocol_rejects_different_dataset_view_and_missing_validation(setup):
     ctx, store, run_id, _ = setup
     cfg = store.get_run(run_id)["config"]
