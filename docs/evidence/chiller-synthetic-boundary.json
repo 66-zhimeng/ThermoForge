@@ -1,0 +1,1408 @@
+{
+  "schema": "device-boundary.v1",
+  "suite": "chiller-development.v1",
+  "rules": {
+    "B01": {
+      "status": "unknown",
+      "reason": "Executed partial numerical development cases; site evidence and full rule coverage unverified",
+      "cases": [
+        {
+          "name": "undeclared_actual_outlet",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true,
+            "t_chw_out": 7
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "input_contract",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        }
+      ]
+    },
+    "B02": {
+      "status": "unknown",
+      "reason": "Executed partial numerical development cases; site evidence and full rule coverage unverified",
+      "cases": [
+        {
+          "name": "capacity_ratio_0",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 40.0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "standby",
+          "actual": {
+            "status": "standby",
+            "reason": "standby",
+            "outputs": {
+              "q_request_kw": 0.0,
+              "q_available_kw": 100,
+              "q_actual_kw": 0.0,
+              "p_electric_kw": 2,
+              "q_reject_kw": 0.0,
+              "t_chw_out": 40.0,
+              "t_cw_out": 20.0,
+              "unmet_load_kw": 0.0,
+              "capacity_margin_kw": 100.0,
+              "setpoint_error": 0.0,
+              "cop": null
+            },
+            "raw": {
+              "capacity_kw": 100,
+              "cop": 5
+            },
+            "limitations": "Constant capacity/COP reference; no site fit, lift envelope or cycling identification."
+          },
+          "violation_magnitude": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "capacity_ratio_0.5",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 38.75,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "valid",
+            "outputs": {
+              "q_request_kw": 50.0,
+              "q_available_kw": 100,
+              "q_actual_kw": 50.0,
+              "p_electric_kw": 10.0,
+              "q_reject_kw": 59.0,
+              "t_chw_out": 38.75,
+              "t_cw_out": 21.475,
+              "unmet_load_kw": 0.0,
+              "capacity_margin_kw": 50.0,
+              "setpoint_error": 0.0,
+              "cop": 5.0
+            },
+            "raw": {
+              "capacity_kw": 100,
+              "cop": 5
+            },
+            "limitations": "Constant capacity/COP reference; no site fit, lift envelope or cycling identification."
+          },
+          "violation_magnitude": 5.684341886080802e-14,
+          "status": "pass"
+        },
+        {
+          "name": "capacity_ratio_1",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 37.5,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "valid",
+            "outputs": {
+              "q_request_kw": 100.0,
+              "q_available_kw": 100,
+              "q_actual_kw": 100.0,
+              "p_electric_kw": 20.0,
+              "q_reject_kw": 118.0,
+              "t_chw_out": 37.5,
+              "t_cw_out": 22.95,
+              "unmet_load_kw": 0.0,
+              "capacity_margin_kw": 0.0,
+              "setpoint_error": 0.0,
+              "cop": 5.0
+            },
+            "raw": {
+              "capacity_kw": 100,
+              "cop": 5
+            },
+            "limitations": "Constant capacity/COP reference; no site fit, lift envelope or cycling identification."
+          },
+          "violation_magnitude": 2.842170943040401e-14,
+          "status": "pass"
+        }
+      ]
+    },
+    "B03": {
+      "status": "unknown",
+      "reason": "Executed partial numerical development cases; site evidence and full rule coverage unverified",
+      "cases": [
+        {
+          "name": "capacity_ratio_1.5",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 36.25,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "capacity_limited",
+          "actual": {
+            "status": "capacity_limited",
+            "reason": "capacity_limited",
+            "outputs": {
+              "q_request_kw": 150.0,
+              "q_available_kw": 100,
+              "q_actual_kw": 100,
+              "p_electric_kw": 20.0,
+              "q_reject_kw": 118.0,
+              "t_chw_out": 37.5,
+              "t_cw_out": 22.95,
+              "unmet_load_kw": 50.0,
+              "capacity_margin_kw": 0,
+              "setpoint_error": 1.25,
+              "cop": 5.0
+            },
+            "raw": {
+              "capacity_kw": 100,
+              "cop": 5
+            },
+            "limitations": "Constant capacity/COP reference; no site fit, lift envelope or cycling identification."
+          },
+          "violation_magnitude": 2.842170943040401e-14,
+          "status": "pass"
+        }
+      ]
+    },
+    "B04": {
+      "status": "unknown",
+      "reason": "Executed partial numerical development cases; site evidence and full rule coverage unverified",
+      "cases": [
+        {
+          "name": "minimum_ratio_0.999",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 39.5005,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "minimum_load_control_unverified",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "minimum_ratio_1",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 39.5,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "valid",
+            "outputs": {
+              "q_request_kw": 20.0,
+              "q_available_kw": 100,
+              "q_actual_kw": 20.0,
+              "p_electric_kw": 4.0,
+              "q_reject_kw": 23.6,
+              "t_chw_out": 39.5,
+              "t_cw_out": 20.59,
+              "unmet_load_kw": 0.0,
+              "capacity_margin_kw": 80.0,
+              "setpoint_error": 0.0,
+              "cop": 5.0
+            },
+            "raw": {
+              "capacity_kw": 100,
+              "cop": 5
+            },
+            "limitations": "Constant capacity/COP reference; no site fit, lift envelope or cycling identification."
+          },
+          "violation_magnitude": 7.105427357601002e-15,
+          "status": "pass"
+        },
+        {
+          "name": "minimum_ratio_1.001",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 39.4995,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "valid",
+            "outputs": {
+              "q_request_kw": 20.020000000000095,
+              "q_available_kw": 100,
+              "q_actual_kw": 20.020000000000095,
+              "p_electric_kw": 4.004000000000019,
+              "q_reject_kw": 23.623600000000113,
+              "t_chw_out": 39.4995,
+              "t_cw_out": 20.590590000000002,
+              "unmet_load_kw": 0.0,
+              "capacity_margin_kw": 79.9799999999999,
+              "setpoint_error": 0.0,
+              "cop": 5.0
+            },
+            "raw": {
+              "capacity_kw": 100,
+              "cop": 5
+            },
+            "limitations": "Constant capacity/COP reference; no site fit, lift envelope or cycling identification."
+          },
+          "violation_magnitude": 1.7763568394002505e-14,
+          "status": "pass"
+        },
+        {
+          "name": "standby",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 40,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "standby",
+          "actual": {
+            "status": "standby",
+            "reason": "standby",
+            "outputs": {
+              "q_request_kw": 0,
+              "q_available_kw": 100,
+              "q_actual_kw": 0.0,
+              "p_electric_kw": 2,
+              "q_reject_kw": 0.0,
+              "t_chw_out": 40.0,
+              "t_cw_out": 20.0,
+              "unmet_load_kw": 0.0,
+              "capacity_margin_kw": 100.0,
+              "setpoint_error": 0.0,
+              "cop": null
+            },
+            "raw": {
+              "capacity_kw": 100,
+              "cop": 5
+            },
+            "limitations": "Constant capacity/COP reference; no site fit, lift envelope or cycling identification."
+          },
+          "violation_magnitude": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "off_with_flow",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": false
+          },
+          "expected": "off",
+          "actual": {
+            "status": "off",
+            "reason": "off",
+            "outputs": {
+              "q_request_kw": 1600,
+              "q_available_kw": 0.0,
+              "q_actual_kw": 0.0,
+              "p_electric_kw": 1,
+              "q_reject_kw": 0.0,
+              "t_chw_out": 40.0,
+              "t_cw_out": 20.0,
+              "unmet_load_kw": 1600.0,
+              "capacity_margin_kw": 0.0,
+              "setpoint_error": 40.0,
+              "cop": null
+            },
+            "raw": {
+              "capacity_kw": 100,
+              "cop": 5
+            },
+            "limitations": "Constant capacity/COP reference; no site fit, lift envelope or cycling identification."
+          },
+          "violation_magnitude": 0.0,
+          "status": "pass"
+        }
+      ]
+    },
+    "B05": {
+      "status": "unknown",
+      "reason": "Executed partial numerical development cases; site evidence and full rule coverage unverified",
+      "cases": [
+        {
+          "name": "off_no_flow",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 0,
+            "m_cw": 0,
+            "enabled": false
+          },
+          "expected": "off",
+          "actual": {
+            "status": "off",
+            "reason": "off",
+            "outputs": {
+              "q_request_kw": 0,
+              "q_available_kw": 0.0,
+              "q_actual_kw": 0.0,
+              "p_electric_kw": 1,
+              "q_reject_kw": 0.0,
+              "t_chw_out": null,
+              "t_cw_out": null,
+              "unmet_load_kw": 0.0,
+              "capacity_margin_kw": 0.0,
+              "setpoint_error": null,
+              "cop": null
+            },
+            "raw": {
+              "capacity_kw": 100,
+              "cop": 5
+            },
+            "limitations": "Constant capacity/COP reference; no site fit, lift envelope or cycling identification."
+          },
+          "violation_magnitude": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "m_chw0",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 0,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "no_flow_outlet_undefined",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_chw-1",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": -1,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_chw0.5",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 0.5,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_chw10.000009",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10.000009,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_cw0",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 0,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "no_flow_outlet_undefined",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_cw-1",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": -1,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_cw0.5",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 0.5,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_cw10.000009",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10.000009,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        }
+      ]
+    },
+    "B06": {
+      "status": "unknown",
+      "reason": "not_executed",
+      "cases": []
+    },
+    "B07": {
+      "status": "unknown",
+      "reason": "Executed partial numerical development cases; site evidence and full rule coverage unverified",
+      "cases": [
+        {
+          "name": "t_chw_in-3.9999999999999996e-05",
+          "inputs": {
+            "t_chw_in": -3.9999999999999996e-05,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "temperature_domain",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "t_chw_in40.00004",
+          "inputs": {
+            "t_chw_in": 40.00004,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "temperature_domain",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "t_cw_in-3.9999999999999996e-05",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": -3.9999999999999996e-05,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "temperature_domain",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "t_cw_in40.00004",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 40.00004,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "temperature_domain",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "t_chw_set-3.9999999999999996e-05",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": -3.9999999999999996e-05,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "temperature_domain",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "t_chw_set40.00004",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 40.00004,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "temperature_domain",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        }
+      ]
+    },
+    "B08": {
+      "status": "unknown",
+      "reason": "not_executed",
+      "cases": []
+    },
+    "B09": {
+      "status": "unknown",
+      "reason": "Executed partial numerical development cases; site evidence and full rule coverage unverified",
+      "cases": [
+        {
+          "name": "dual_water_energy_balance",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "capacity_limited",
+          "actual": {
+            "status": "capacity_limited",
+            "reason": "capacity_limited",
+            "outputs": {
+              "q_request_kw": 1600,
+              "q_available_kw": 100,
+              "q_actual_kw": 100,
+              "p_electric_kw": 20.0,
+              "q_reject_kw": 118.0,
+              "t_chw_out": 37.5,
+              "t_cw_out": 22.95,
+              "unmet_load_kw": 1500,
+              "capacity_margin_kw": 0,
+              "setpoint_error": 37.5,
+              "cop": 5.0
+            },
+            "raw": {
+              "capacity_kw": 100,
+              "cop": 5
+            },
+            "limitations": "Constant capacity/COP reference; no site fit, lift envelope or cycling identification."
+          },
+          "violation_magnitude": 2.842170943040401e-14,
+          "status": "pass"
+        }
+      ]
+    },
+    "B10": {
+      "status": "unknown",
+      "reason": "not_executed",
+      "cases": []
+    },
+    "B11": {
+      "status": "unknown",
+      "reason": "not_executed",
+      "cases": []
+    },
+    "B12": {
+      "status": "unknown",
+      "reason": "not_executed",
+      "cases": []
+    },
+    "B13": {
+      "status": "unknown",
+      "reason": "not_executed",
+      "cases": []
+    },
+    "B14": {
+      "status": "unknown",
+      "reason": "not_executed",
+      "cases": []
+    },
+    "B15": {
+      "status": "unknown",
+      "reason": "not_executed",
+      "cases": []
+    },
+    "B16": {
+      "status": "unknown",
+      "reason": "Executed partial numerical development cases; site evidence and full rule coverage unverified",
+      "cases": [
+        {
+          "name": "missing_t_chw_in",
+          "inputs": {
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "input_contract",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_t_chw_in",
+          "inputs": {
+            "t_chw_in": null,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_t_chw_in",
+          "inputs": {
+            "t_chw_in": "nan",
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_t_chw_in",
+          "inputs": {
+            "t_chw_in": "inf",
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_t_chw_in",
+          "inputs": {
+            "t_chw_in": "-inf",
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "missing_t_chw_set",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "input_contract",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_t_chw_set",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": null,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_t_chw_set",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": "nan",
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_t_chw_set",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": "inf",
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_t_chw_set",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": "-inf",
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "missing_t_cw_in",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "input_contract",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_t_cw_in",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": null,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_t_cw_in",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": "nan",
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_t_cw_in",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": "inf",
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_t_cw_in",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": "-inf",
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "missing_m_chw",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "input_contract",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_m_chw",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": null,
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_m_chw",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": "nan",
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_m_chw",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": "inf",
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_m_chw",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": "-inf",
+            "m_cw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "missing_m_cw",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "input_contract",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_m_cw",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": null,
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_m_cw",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": "nan",
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_m_cw",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": "inf",
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_m_cw",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": "-inf",
+            "enabled": true
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "missing_enabled",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "input_contract",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_enabled",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": null
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_enabled",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": "nan"
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_enabled",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": "inf"
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        },
+        {
+          "name": "invalid_enabled",
+          "inputs": {
+            "t_chw_in": 40,
+            "t_chw_set": 0,
+            "t_cw_in": 20.0,
+            "m_chw": 10,
+            "m_cw": 10,
+            "enabled": "-inf"
+          },
+          "expected": "rejected",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "violation_magnitude": null,
+          "status": "pass"
+        }
+      ]
+    },
+    "B17": {
+      "status": "unknown",
+      "reason": "not_executed",
+      "cases": []
+    },
+    "B18": {
+      "status": "unknown",
+      "reason": "not_executed",
+      "cases": []
+    },
+    "B19": {
+      "status": "unknown",
+      "reason": "not_executed",
+      "cases": []
+    },
+    "B20": {
+      "status": "unknown",
+      "reason": "not_executed",
+      "cases": []
+    },
+    "B21": {
+      "status": "unknown",
+      "reason": "not_executed",
+      "cases": []
+    }
+  },
+  "hard_gate": {
+    "status": "unknown",
+    "failed_rules": [],
+    "unknown_rules": [
+      "B01",
+      "B02",
+      "B03",
+      "B04",
+      "B05",
+      "B06",
+      "B07",
+      "B08",
+      "B09",
+      "B10",
+      "B11",
+      "B12",
+      "B13",
+      "B14",
+      "B15",
+      "B16",
+      "B17",
+      "B18",
+      "B19",
+      "B20",
+      "B21"
+    ]
+  },
+  "certified": false,
+  "evidence_scope": "development_only",
+  "sealed_boundary_set": "not_executed",
+  "evidence": {},
+  "component": {
+    "capacity_kw": 100,
+    "cop": 5,
+    "minimum_load_kw": 20,
+    "standby_kw": 2,
+    "off_kw": 1,
+    "refrigerant_power_fraction": 0.9,
+    "cp": 4,
+    "temperature_domain": [
+      0,
+      40
+    ],
+    "flow_domain": [
+      1,
+      10
+    ],
+    "parameter_source": "synthetic numeric fixture; not site parameters",
+    "domain_source": "synthetic rectangular test domain; not site engineering limits",
+    "version": "reference-development.v1"
+  },
+  "component_sha256": "993b8cde98a5d8aa15b0c3db58e74d9758cdae2d1e089c51e2de490d8b28efdb",
+  "code_sha256": "4473cc72218d6cac3d78a3f469acbcb128bb6711239b2170fd3ef190fe1e1140",
+  "generator_sha256": "24c76771193a1b5bd01bf38dbffecaddf6d6ade18ae5743e513223f54f1d3c55",
+  "tolerance": {
+    "absolute_kw": 1e-08,
+    "source": "fixed numerical consistency, not measurement uncertainty"
+  },
+  "site_fit_verified": false,
+  "artifact_kind": "parameterized_reference_component"
+}

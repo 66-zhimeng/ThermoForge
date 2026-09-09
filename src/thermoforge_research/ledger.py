@@ -236,6 +236,23 @@ class ResearchLedger:
                 {}, actor=actor, reason=reason, entity_id=entity_id,
             )
 
+    def revise_goal(self, goal_id, definition, *, actor, reason):
+        """Operator revision with previous definition preserved; frozen runs unchanged."""
+        from thermoforge_core.contracts.research_goal import ResearchGoal
+        validated = ResearchGoal.model_validate(definition).model_dump(mode='json')
+        if validated['goal_id'] != goal_id or not actor or not reason:
+            raise ValueError('matching goal identity, actor and reason required')
+        with self._locked():
+            entity = self._require(goal_id, 'RG-')
+            if entity.get('definition') == validated:
+                return entity
+            entity.setdefault('definition_revisions', []).append({
+                'previous_definition': entity.get('definition'), 'actor': actor, 'reason': reason,
+                'at': datetime.now(timezone.utc).isoformat()})
+            entity['definition'] = validated
+            entity['name'] = validated['name']
+            return self._store(entity)
+
     def create_hypothesis(
         self,
         goal_id: str,

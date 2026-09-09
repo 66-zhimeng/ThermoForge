@@ -121,6 +121,13 @@ def _autonomous_results() -> None:
             else:
                 st.info("此请求尚无完整实验工件，以上展示已保存的反馈。")
             render_diagnostics([job], f"results_{run_id}_{job_id}")
+            if root and exp_id:
+                from thermoforge_research.boundary_retest import load_retests
+                retests = load_retests(root.parent, run_id, job['track_id'], exp_id)
+                if retests:
+                    st.markdown('#### 追加开发复测（保留原实验）')
+                    st.caption(f"{run_id} / {job['track_id']} / {exp_id}；新证据不覆盖原始指标或最终留出。")
+                    render_diagnostics(retests, f"retest_{run_id}_{job_id}")
     with compare_tab:
         summaries = []
         for track, root in roots.items():

@@ -174,6 +174,9 @@ def prepare_protocol(ctx: ToolContext, config_dict: Mapping[str, Any]) -> dict[s
                            purge_seconds=cfg["purge_seconds"], embargo_seconds=cfg["embargo_seconds"])
     if not split.train_idx or not split.validate_idx or not split.test_idx:
         raise ValueError("时间切分及 purge/embargo 后训练、验证和留出都必须非空")
+    from .admission import guard_observed_development_dates
+    guard_observed_development_dates(goal.model_dump(), timestamps, split.test_idx,
+                                     holdout.holdout_objects if holdout.enabled else ())
     # 语义可建模性门只看训练段及非留出设备，避免准入诊断先读取留出标签。
     held_objects = set(holdout.holdout_objects) if holdout.enabled else set()
     train_objects = [o for o in view["objects"] if o not in held_objects]
@@ -349,6 +352,8 @@ class ResearchTools(LiveDataTools):
     def tool_specs(self) -> list[dict[str, Any]]:
         specs = [
             ("research_protocol", "读取冻结目标、允许特征、模型接口与评价协议；只反馈 validate。", {}, []),
+            ("research_boundary_retests", "读取当前运行和轨迹的追加开发复测证据，含区间误差、响应曲线、实际输入输出与违反幅度；不读取最终留出。", {
+                "experiment_id": _STRING, "offset": {"type": "integer", "minimum": 0}}, []),
             ("research_data_summary", "查看训练与验证段的固定分位数和少量样本；不读取最终留出。", {}, []),
             ("research_literature_search", "检索论文并持久登记实际返回的标题/摘要来源。", {
                 "query": _STRING, "limit": {"type": "integer", "minimum": 1, "maximum": 10},
@@ -441,6 +446,14 @@ class ResearchTools(LiveDataTools):
             return {"ok": False, "tool": name, "error": str(exc)[:2000],
                     "summary": {"error": str(exc)[:2000]}}
 
+    def _boundary_retests(self, experiment_id=None, offset=0):
+        from thermoforge_research.boundary_retest import load_retests
+        if not isinstance(offset, int) or offset < 0:
+            raise ValueError('offset must be nonnegative')
+        rows = load_retests(self.ctx.research_root, self.run_id, self.track_id, experiment_id)
+        return {'records': rows[offset:offset+1], 'total': len(rows),
+                'next_offset': offset+1 if offset+1 < len(rows) else None}
+
     def _history_search(self, query="", kind=None, limit=20, offset=0):
         from thermoforge_v2.history_library import search_history
         return search_history(self.store, self.run_id, self.track_id, query, kind, limit, offset)
@@ -453,6 +466,7 @@ class ResearchTools(LiveDataTools):
                 "random_seed": p["runtime"]["random_seed"],
                 "split_boundaries": p.get("split_boundaries"),
                 "evaluation_note": "最终留出 A/B/C、物理留出检查和完整原始制品不向研究会话反馈。",
+                "boundary_retest_tool": "research_boundary_retests 读取本轨迹追加的开发复测；不会自动重训或覆盖原实验。",
                 "model_catalog": {
                     "data_estimators": list(DATA_ESTIMATORS),
                     "physics_models": list(PHYSICS_MODELS),

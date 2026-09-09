@@ -84,12 +84,20 @@ def _safe_development_diagnostics(item):
                 if isinstance(case, Mapping):
                     actual = case.get("actual")
                     copied["actual"] = [scalar(x) for x in actual[:40]] if isinstance(actual, list) else scalar(actual)
+                    if isinstance(actual, Mapping):
+                        # Thermal adapter result: preserve explicit port outputs only.
+                        copied['actual'] = fields(actual, ('status', 'reason'))
+                        copied['actual']['outputs'] = fields(actual.get('outputs'), (
+                            'q_request_kw', 'q_available_kw', 'q_actual_kw', 'p_electric_kw', 'q_reject_kw',
+                            't_chw_out', 't_cw_out', 'unmet_load_kw', 'capacity_margin_kw', 'setpoint_error', 'cop'))
                     copied["input"] = scalar(case.get("input"))
                     # Retain only bounded flat numeric input vectors, never arbitrary nested artifacts.
                     if isinstance(case.get("inputs"), Mapping):
                         copied["inputs"] = {str(k): [scalar(x) for x in v[:40]]
                             for k, v in list(case["inputs"].items())[:20] if isinstance(v, list)
                             and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)}
+                        copied['inputs'].update(fields(case['inputs'], (
+                            't_chw_in', 't_cw_in', 't_chw_set', 'm_chw', 'm_cw', 'enabled')))
                 cases.append(copied)
             rules[key] = {**fields(rule, ("status", "reason")), "cases": cases}
         projected["rules"] = rules
