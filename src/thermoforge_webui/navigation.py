@@ -29,6 +29,7 @@ class PageInfo:
 # 副驾看到的页面清单。`purpose` 会进系统提示词，决定它往哪跳，
 # 所以写的是「什么问题该来这一页」，不是「这一页有什么控件」。
 PAGE_CATALOG: tuple[PageInfo, ...] = (
+    PageInfo("devices", "设备档案", "管理设备型号、实例参数、连接证据、研发配置及不可变历史版本"),
     PageInfo("overview", "总览",
              "整体进展：有几个研究目标、最近实验跑得怎么样、有没有卡着等人处理的事"),
     PageInfo("data", "数据",

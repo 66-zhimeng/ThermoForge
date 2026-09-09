@@ -39,6 +39,8 @@ class RunConfig(BaseModel):
 
     goal_id: str = Field(pattern=r"^RG-[0-9]{4,}$")
     dataset_ref: str = Field(min_length=1)
+    device_config_id: str | None = None
+    device_snapshot_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     view_id: str | None = Field(default=None, pattern=r"^VIEW-[0-9]{4,}$")
     candidates: int = Field(default=5, ge=0, le=16)
     model: str | None = CODEX_MODEL

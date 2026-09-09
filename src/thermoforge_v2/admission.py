@@ -41,7 +41,10 @@ def assess_physical_admission(ctx, goal, view, variables, *, catalog_override=No
         blockers.append('无控制探索不得使用未核实设定或本机实际出口作为输入。')
     bindings = resolve_feature_sources(view, view["objects"])
     path = catalog_path(ctx.research_root, view["dataset"])
-    catalog = catalog_override if catalog_override is not None else (json.loads(path.read_text(encoding="utf-8")) if path.exists() else None)
+    from .device_profiles import ProfileStore
+    catalog = catalog_override if catalog_override is not None else (
+        ProfileStore(ctx.research_root).physical_catalog(view["dataset"]) or
+        (json.loads(path.read_text(encoding="utf-8")) if path.exists() else None))
     frozen = {}
     if required and not catalog:
         blockers.append("缺少已审核的物理来源目录；接口非空不能证明端口、设定值和来源等价。")
@@ -87,6 +90,7 @@ def assess_physical_admission(ctx, goal, view, variables, *, catalog_override=No
             "observed_development_dates": ['2025-01-06', '2025-06-16'] if exploratory else [],
             "required": required, "dataset_ref": view["dataset"], "goal_id": goal.get("goal_id"),
             "rows": rows, "blockers": list(dict.fromkeys(blockers)), "bindings": frozen,
+            "catalog_snapshot": catalog,
             "catalog_sha256": hashlib.sha256(json.dumps(catalog, sort_keys=True).encode()).hexdigest() if catalog else None,
             "scope": "只确认来源准入，不证明精度、最大能力或全部设备边界。" if required else "非热组件保留原数据门禁；元数据不等于完整设备物理认证。"}
 
@@ -135,18 +139,9 @@ def operator_catalog_preview(ctx, catalog, goal_id, dataset_ref, view_id=None):
 
 
 def operator_catalog_publish(ctx, catalog, approved_sha256, goal_id, dataset_ref, view_id=None):
-    import os, tempfile
     checked = operator_catalog_preview(ctx, catalog, goal_id, dataset_ref, view_id)
     if approved_sha256 != checked["sha256"] or checked["report"]["status"] != "ready":
         raise ValueError("目录未经完整确认或仍有准入缺口，未保存")
-    path = catalog_path(ctx.research_root, dataset_ref)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    raw = json.dumps(catalog, sort_keys=True, ensure_ascii=False, allow_nan=False)
-    # Preserve approved versions for audit; only the pointer file is replaced.
-    archive = path.parent / (checked["sha256"] + ".approved.json")
-    archive.write_text(raw, encoding="utf-8")
-    fd, temporary = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8") as stream:
-        stream.write(raw)
-    os.replace(temporary, path)
+    from .device_profiles import ProfileStore
+    ProfileStore(ctx.research_root).publish_catalog(catalog)
     return {"status": "saved", "sha256": checked["sha256"], "report": checked["report"]}

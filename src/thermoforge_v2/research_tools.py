@@ -41,7 +41,7 @@ from thermoforge_research.modelability import ProjectedViewVault, build_modelabi
 from thermoforge_research.runner import current_environment_lock
 from thermoforge_research.splits import temporal_split
 from thermoforge_research.tools import (
-    ToolContext, tf_experiment_plan, tf_experiment_run, tf_lab_submit,
+    ToolContext, tf_experiment_plan, _tf_experiment_run_with_snapshot as tf_experiment_run, tf_lab_submit,
     tf_literature_search,
 )
 from thermoforge_research.whitelist import (
@@ -198,7 +198,27 @@ def prepare_protocol(ctx: ToolContext, config_dict: Mapping[str, Any]) -> dict[s
         raise ValueError("训练数据可建模性门未通过: " + "; ".join(
             c["summary"] for c in modelability["checks"]
             if c["level"] == "blocker" and not c["passed"]))
+    from .device_profiles import ProfileStore, constraint_readiness
+    device_snapshot = ProfileStore(ctx.research_root).freeze(
+        config_id=cfg.get("device_config_id"), expected_hash=cfg.get("device_snapshot_sha256"),
+        external_ids=view["objects"], namespace=dataset_ref.split("@")[0])
+    device_config = device_snapshot.get("config")
+    if device_config:
+        if device_config.get("target_unit") == "kW":
+            target_units = {v.get("unit") for v in variables if v["variable_id"] in {f"{obj}.{goal.target}" for obj in view["objects"]}}
+            if target_units != {"kW"}:
+                raise ValueError("设备研发配置的 kW 单位与冻结数据目标元数据不一致")
+        if device_config["target"] != goal.target or (device_config.get("goal_id") and device_config["goal_id"] != goal_id):
+            raise ValueError("设备研发配置与研究目标不匹配")
+        if set(device_config.get("inputs", [])) != set(view["features"]):
+            raise ValueError("设备研发配置允许输入必须与训练视图精确一致")
+        if {d["device"].get("external_id") for d in device_snapshot["devices"]} != set(view["objects"]):
+            raise ValueError("设备研发配置必须覆盖且仅覆盖本视图设备")
+        if any(d["device"].get("namespace", "") != dataset_ref.split("@")[0] for d in device_snapshot["devices"]):
+            raise ValueError("设备档案数据集命名空间不匹配")
     protocol = {
+        "device_snapshot": device_snapshot,
+        "device_constraints": constraint_readiness(device_snapshot),
         "version": 2, "goal_id": goal_id, "dataset_ref": dataset_ref,
         "physical_admission": physical_admission,
         "dataset_content_sha256": revision.content_sha256,
@@ -461,6 +481,7 @@ class ResearchTools(LiveDataTools):
     def _protocol(self) -> dict[str, Any]:
         p = self.protocol
         response = {"goal": p["goal_definition"], "view": p["view_definition"],
+                "device_snapshot": p.get("device_snapshot"), "device_constraints": p.get("device_constraints", []),
                 "validation": p["validation"], "metrics": p["metrics"],
                 "fingerprint": p["fingerprint"], "feedback_surface": "validate",
                 "random_seed": p["runtime"]["random_seed"],
@@ -745,7 +766,7 @@ class ResearchTools(LiveDataTools):
                         raise ValueError("experiment_timeout_seconds 必须为有限正数")
                     env = tf_experiment_run(self.ctx, exp_id, purge_seconds=p["purge_seconds"],
                                             embargo_seconds=p["embargo_seconds"], y_floor=p["y_floor"],
-                                            timeout_seconds=timeout)
+                                            timeout_seconds=timeout, device_snapshot=p.get("device_snapshot"))
                 surface = (env.get("summary", {}).get("surfaces") or {}).get("validate") or {}
                 feedback = {"experiment_id": exp_id, "protocol_fingerprint": p["fingerprint"],
                             "feedback_surface": "validate", "metrics": numeric_metrics(surface.get("metrics")),

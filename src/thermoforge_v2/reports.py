@@ -455,6 +455,12 @@ def build_report(snapshot: Mapping[str, Any], track_id: str | None = None) -> di
               "final_evaluation": final_evaluation,
               "flow": build_flow({**snapshot, "checkpoint": checkpoint}, track_id=track_id),
               "lineage": {"nodes": nodes, "edges": edges, "missing_references": missing}}
+    from .device_constraints import report_section
+    report["sections"].append(report_section(protocol.get("device_snapshot")))
+    report["device_snapshot"] = protocol.get("device_snapshot")
+    if protocol.get("device_constraints"):
+        report["sections"].append({"title": "档案缺失项与验收影响", "paragraphs": ["以下是冻结时的规则准备状态，不能代替训练执行结果。"],
+            "rows": [{"设备": r["device"], "规则": r["label"], "状态": r["status"], "依据或缺口": r["reason"]} for r in protocol["device_constraints"]]})
     return report
 
 

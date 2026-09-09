@@ -151,6 +151,7 @@ def run_experiment(
     y_floor: float | None = None,
     actor: str = "experiment-runner",
     timeout_seconds: float | None = None,
+    device_snapshot: dict | None = None,
 ) -> dict[str, Any]:
     """执行一个实验，返回结构化实验报告（同时写 report.json）。
 
@@ -201,8 +202,13 @@ def run_experiment(
         if violations:
             raise ValueError("DD-16 跨实例来源校验失败: " + "; ".join(violations))
 
+    if device_snapshot is None:
+        from thermoforge_v2.device_profiles import ProfileStore
+        device_snapshot = ProfileStore(research_root).freeze(
+            external_ids=view_definition.get("objects", []), namespace=view_definition["dataset"].split("@")[0])
     lock, env_doc = current_environment_lock()
     spec = {
+        "device_snapshot": device_snapshot,
         "experiment": experiment.model_dump(by_alias=True, mode="json"),
         "view_definition": dict(view_definition),
         "vault_root": str(vault_root),
@@ -229,6 +235,11 @@ def run_experiment(
         )
 
     env = dict(os.environ)
+    # The child changes cwd to the experiment directory. Keep this checkout's
+    # packages first, even when the caller supplied a relative PYTHONPATH=src.
+    source_root = str(Path(__file__).resolve().parents[1])
+    inherited_paths = [str(Path(p).resolve()) for p in env.get("PYTHONPATH", "").split(os.pathsep) if p]
+    env["PYTHONPATH"] = os.pathsep.join(dict.fromkeys([source_root, *inherited_paths]))
     env.update(THREAD_ENV_VARS)
     env["PYTHONHASHSEED"] = str(experiment.runtime.random_seed)
 
@@ -283,6 +294,7 @@ def run_experiment(
         "failure_reason": error_message if status == "failed" else None,
         "next_questions": child_result.get("next_questions", []),
     }
+    report["device_snapshot"] = device_snapshot
     _write_json(exp_dir / "report.json", report)
 
     if ledger is not None:

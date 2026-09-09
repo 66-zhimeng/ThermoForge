@@ -30,6 +30,7 @@ from thermoforge_webui.screens import (
 )
 from thermoforge_webui.screens.copilot import PENDING_QUESTION_KEY
 from thermoforge_webui.screens.help import help_page
+from thermoforge_webui.screens.devices import devices_page
 
 st.set_page_config(page_title=APP_TITLE, page_icon="🔬", layout="wide",
                    initial_sidebar_state="auto")
@@ -40,6 +41,7 @@ _SPECS = (
     ("copilot", copilot_page, "AI 助手", "🤖"),
     ("overview", overview_page, "总览", "🏠"),
     ("data", data_page, "数据", "🗂"),
+    ("devices", devices_page, "设备档案", "🏭"),
     ("quality", quality_page, "数据质量", "🩺"),
     ("research_v2", research_v2_page, "AI 自主研发", "🧪"),
     ("results", results_page, "实验结果", "📈"),
@@ -99,7 +101,7 @@ def _sidebar() -> None:
 
 def main() -> None:
     _sidebar()
-    groups = {"工作流程": [p for p in PAGES if p.url_path in {"", "overview", "data", "quality", "research_v2", "research"}],
+    groups = {"工作流程": [p for p in PAGES if p.url_path in {"", "overview", "data", "devices", "quality", "research_v2", "research"}],
               "结果与交付": [p for p in PAGES if p.url_path in {"results", "models", "report"}],
               "帮助与工具": [p for p in PAGES if p.url_path in {"copilot", "help", "settings", "interfaces"}]}
     st.navigation(groups).run()

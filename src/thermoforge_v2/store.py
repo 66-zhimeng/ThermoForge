@@ -138,6 +138,9 @@ class RunStore(AutonomyMixin):
                 if normalized.get("token_budget_per_track") is None:
                     variants += [{k: v for k, v in item.items() if k != "token_budget_per_track"}
                                  for item in list(variants)]
+                if normalized.get("device_config_id") is None and normalized.get("device_snapshot_sha256") is None:
+                    variants += [{k: v for k, v in item.items() if k not in {"device_config_id", "device_snapshot_sha256"}}
+                                 for item in list(variants)]
                 return any(hashlib.sha256(encode(value).encode()).hexdigest() == row[0]
                            for value in variants)
 
