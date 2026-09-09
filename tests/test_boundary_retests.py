@@ -48,6 +48,8 @@ def test_observed_days_cannot_become_holdout():
     with pytest.raises(ValueError):
         guard_observed_development_dates({'goal_id':'RG-0033'}, times, [1], ['ch_01'])
     guard_observed_development_dates({'goal_id':'RG-0033'}, times, [1])
+    with pytest.raises(ValueError, match='开发'):
+        guard_observed_development_dates({'goal_id':'RG-0034'}, times, [0])
 
 
 def test_exploration_does_not_require_setpoint_but_still_checks_sources(tmp_path):

@@ -14,7 +14,7 @@ def catalog_path(root, dataset_ref):
 
 def guard_observed_development_dates(goal, timestamps, test_indices, holdout_objects=()):
     """Previously inspected site dates may never become final evaluation data."""
-    if goal.get('goal_id') != 'RG-0033':
+    if goal.get('goal_id') not in {'RG-0033', 'RG-0034'}:
         return
     from zoneinfo import ZoneInfo
     # Running-state feasibility study observed the first half of 2025.
@@ -22,7 +22,7 @@ def guard_observed_development_dates(goal, timestamps, test_indices, holdout_obj
     inspected = [i for i, t in enumerate(timestamps)
                  if development_start <= t.astimezone(ZoneInfo('Asia/Shanghai')).date().isoformat() < development_end]
     if set(inspected) & set(test_indices) or (inspected and holdout_objects):
-        raise ValueError('RG-0033: 2025上半年已作为开发数据观察，不能进入最终时间/设备留出')
+        raise ValueError('冷机研发: 2025上半年已作为开发数据观察，不能进入最终时间/设备留出')
 
 
 def assess_physical_admission(ctx, goal, view, variables, *, catalog_override=None):
