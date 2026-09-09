@@ -92,6 +92,8 @@ def research_v2_page() -> None:
 
     prepare_tab, create, monitor = st.tabs(["准备目标与视图", "新建研究", "运行与报告"])
     with prepare_tab:
+        from .research_admission import render_admission
+        render_admission(client, preparation)
         from .research import preparation_forms
         preparation_forms()
     with create:
@@ -346,6 +348,11 @@ def _monitor(client, run_id: str) -> None:
                           for j in jobs], hide_index=True, width="stretch")
         else:
             st.caption("尚无实验请求。")
+    from .research_evidence import render_diagnostics, render_history
+    with st.expander("训练诊断与边界证据"):
+        render_diagnostics(jobs, run_id)
+    with st.expander("跨任务历史授权"):
+        render_history(client, run_id, tracks)
     with st.expander("调整后续研究要求与预算"):
         _adjust(client, run)
     with st.expander("最近事件", expanded=True):

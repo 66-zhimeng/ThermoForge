@@ -103,3 +103,19 @@ class V2Client:
 
     def get_report(self, run_id, track_id=None):
         return self._call("report", run_id=run_id, track_id=track_id)
+
+    def history_records(self, source_run, kind):
+        return self._call("history_records", source_run=source_run, kind=kind)
+
+    def history_prepare(self, source_run, kind, record_id):
+        return self._call("history_prepare", source_run=source_run, kind=kind, record_id=record_id)
+
+    def history_publish(self, target_run, target_track, snapshot, approved_sha256):
+        return self._call("history_publish", target_run=target_run, target_track=target_track,
+                          snapshot=snapshot, approved_sha256=approved_sha256)
+
+    def history_grants(self, target_run):
+        return self._call("history_grants", target_run=target_run)
+
+    def history_revoke(self, target_run, grant_id):
+        return self._call("history_revoke", target_run=target_run, grant_id=grant_id)

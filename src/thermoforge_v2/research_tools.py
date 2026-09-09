@@ -124,6 +124,10 @@ def prepare_protocol(ctx: ToolContext, config_dict: Mapping[str, Any]) -> dict[s
         variables=variables, objects=source_objects, registry=ctx.tfom_registry)
     if violations:
         raise ValueError("DD-16: " + "; ".join(dict.fromkeys(violations)))
+    from .admission import assess_physical_admission
+    physical_admission = assess_physical_admission(ctx, goal, view, variables)
+    if physical_admission["status"] == "blocked":
+        raise ValueError("物理来源准入未通过: " + "; ".join(physical_admission["blockers"]))
     validation = cfg.get("validation") or {
         "temporal_split": {"train": 0.70, "validate": 0.15, "test": 0.15}}
     environment_lock = current_environment_lock()[0]
@@ -193,6 +197,7 @@ def prepare_protocol(ctx: ToolContext, config_dict: Mapping[str, Any]) -> dict[s
             if c["level"] == "blocker" and not c["passed"]))
     protocol = {
         "version": 2, "goal_id": goal_id, "dataset_ref": dataset_ref,
+        "physical_admission": physical_admission,
         "dataset_content_sha256": revision.content_sha256,
         "goal_definition": goal.model_dump(mode="json"),
         "view_definition": view, "view_hash": materialized.view_hash,
@@ -378,6 +383,10 @@ class ResearchTools(LiveDataTools):
                 "limit": {"type": "integer", "minimum": 1, "maximum": 50},
                 "cursor": _STRING, "fields": _STRINGS, "record_ids": _STRINGS,
                 "compact": {"type": "boolean"}, "offset": {"type": "integer", "minimum": 0}}, []),
+            ("research_history_search", "跨任务检索操作员明确授权给当前任务和轨迹的方案与失败快照；不授予源任务读取权限。", {
+                "query": _STRING, "kind": {"enum": ["ideas", "proposals", "jobs", "findings"]},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+                "offset": {"type": "integer", "minimum": 0}}, []),
             ("research_finding_create", "根据自己的实验登记发现、解释和局限，也记录失败原因。", {
                 "statement": _STRING, "interpretation": _STRING, "limitations": _STRING,
                 "job_ids": _STRINGS, "idea_ids": _STRINGS,
@@ -431,6 +440,10 @@ class ResearchTools(LiveDataTools):
         except Exception as exc:
             return {"ok": False, "tool": name, "error": str(exc)[:2000],
                     "summary": {"error": str(exc)[:2000]}}
+
+    def _history_search(self, query="", kind=None, limit=20, offset=0):
+        from thermoforge_v2.history_library import search_history
+        return search_history(self.store, self.run_id, self.track_id, query, kind, limit, offset)
 
     def _protocol(self) -> dict[str, Any]:
         p = self.protocol

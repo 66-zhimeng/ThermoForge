@@ -411,11 +411,14 @@ def run(spec_path: Path) -> dict[str, Any]:
         )
         metrics_doc["surfaces"][surface] = report.to_dict()
         if surface in {"train", "validate"}:
-            from thermoforge_research.diagnostics import residual_diagnostics, fan_boundary_probe
+            from thermoforge_research.diagnostics import residual_diagnostics, run_device_boundaries
             metrics_doc["surfaces"][surface]["diagnostics"] = residual_diagnostics(sub, y_true, y_pred, features)
             if surface == "train":
-                metrics_doc["surfaces"][surface]["boundary_probe"] = fan_boundary_probe(
-                    model, _model_frame(train_df, features), features, target)
+                object_types = {o["object_model_id"].split(".")[0] for o in vault.load_objects(view_definition["dataset"])
+                                if o["object_id"] in set(train_df["object_id"])}
+                component_type = next(iter(object_types)) if len(object_types) == 1 else "mixed_or_unknown"
+                metrics_doc["surfaces"][surface]["boundary_probe"] = run_device_boundaries(
+                    model, _model_frame(train_df, features), features, target, component_type=component_type)
 
         prediction_frames.append(pd.DataFrame({
             "surface": surface,

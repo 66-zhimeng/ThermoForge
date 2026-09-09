@@ -180,13 +180,14 @@ def test_diagnostics_use_only_valid_available_training_and_validation_values():
     assert "RMSE" not in feedback["validate"]["metrics"] and "MAE" not in feedback["validate"]["metrics"]
 
 
-def test_real_experiment_feedback_includes_available_bias_and_explicit_missing_train(setup):
+def test_real_experiment_feedback_includes_train_bias_and_explicit_missing_physics(setup):
     _, _, _, tools = setup
     response = experiment(tools, idea(tools))
     assert response["ok"], response
     feedback = response["summary"]["result"]
     assert feedback["diagnostics"]["bias"]["nmbe"] == feedback["metrics"]["NMBE"]
-    assert feedback["diagnostics"]["train"]["status"] == "unavailable"
+    assert feedback["diagnostics"]["train"]["status"] == "available"
+    assert feedback["diagnostics"]["generalization_gap"]["status"] == "available"
     assert feedback["diagnostics"]["physics"]["status"] == "unavailable"
 
 

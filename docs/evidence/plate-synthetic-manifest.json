@@ -1,0 +1,9 @@
+{
+  "ua_kw_k": 10,
+  "cp_kj_kg_k": 4.18,
+  "temperature_domain": [1, 90],
+  "flow_domain": [0.1, 20],
+  "parameter_source": "Synthetic software verification fixture; not identified site parameters",
+  "domain_source": "Synthetic numerical test envelope; not manufacturer or site approval",
+  "version": "plate-reference-fixture.v1"
+}

@@ -52,6 +52,48 @@ def _model(value: Any) -> dict[str, Any]:
     return result
 
 
+def _safe_development_diagnostics(item):
+    """Whitelist diagnostic fields; never relay arbitrary nested artifact surfaces."""
+    def scalar(value):
+        return value if value is None or isinstance(value, (str, bool)) or isinstance(value, (int, float)) and math.isfinite(value) else None
+    def fields(value, keys):
+        return {k: scalar(value[k]) for k in keys if isinstance(value, Mapping) and k in value}
+    result = {}
+    residual = item.get("diagnostics")
+    if isinstance(residual, Mapping):
+        summary_keys = ("n", "mae", "bias_prediction_minus_actual")
+        result["diagnostics"] = {k: fields(residual[k], summary_keys) for k in ("all", "zero_target", "nonzero_target") if k in residual}
+        feature_rows = {}
+        for name, value in (residual.get("features") or {}).items():
+            if not isinstance(value, Mapping):
+                continue
+            feature_rows[str(name)] = {**fields(value, ("min", "max", "unique")),
+                "residual_bins": [fields(row, ("lower", "upper", *summary_keys)) for row in value.get("residual_bins", [])[:10]]}
+        result["diagnostics"]["features"] = feature_rows
+    boundary = item.get("boundary_probe")
+    if isinstance(boundary, Mapping):
+        projected = fields(boundary, ("status", "suite", "certified", "component_type", "reason", "limitations", "model_code_sha256", "artifact_kind", "site_fit_verified"))
+        rules = {}
+        for key in [f"B{i:02}" for i in range(1, 22)]:
+            rule = (boundary.get("rules") or {}).get(key)
+            if not isinstance(rule, Mapping):
+                continue
+            cases = []
+            for case in rule.get("cases", [])[:50]:
+                copied = fields(case, ("name", "status", "expected", "error"))
+                if isinstance(case, Mapping):
+                    actual = case.get("actual")
+                    copied["actual"] = [scalar(x) for x in actual[:40]] if isinstance(actual, list) else scalar(actual)
+                    copied["input"] = scalar(case.get("input"))
+                cases.append(copied)
+            rules[key] = {**fields(rule, ("status", "reason")), "cases": cases}
+        projected["rules"] = rules
+        gate = boundary.get("hard_gate") or {}
+        projected["hard_gate"] = {**fields(gate, ("status",)), **{k: [x for x in gate.get(k, []) if x in rules] for k in ("failed_rules", "unknown_rules")}}
+        result["boundary_probe"] = projected
+    return result
+
+
 def _diagnostics(value: Any) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         return {}
@@ -62,6 +104,7 @@ def _diagnostics(value: Any) -> dict[str, Any]:
             result[key] = {k: item[k] for k in ("status", "n_samples", "reason")
                            if isinstance(item.get(k), (str, int, float))}
             result[key]["metrics"] = numeric_metrics(item.get("metrics"))
+            result[key].update(_safe_development_diagnostics(item))
     bias = value.get("bias")
     if isinstance(bias, Mapping):
         result["bias"] = {key: bias[key] for key in ("status", "direction", "convention", "reason")

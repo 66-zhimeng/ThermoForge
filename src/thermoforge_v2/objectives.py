@@ -60,6 +60,8 @@ def build_objective_contract(config: dict, protocol: dict) -> dict:
             constraints.append({"key": key, "metric": metric, "operator": "le", "limit": acceptance[key]})
     if acceptance.get("extrapolation_required"):
         constraints.append({"key": "extrapolation_required", "metric": "extrapolation", "operator": "verified"})
+    if (protocol.get("goal_definition") or {}).get("purpose") == "simulation_component_research":
+        constraints.append({"key": "device_boundaries_required", "metric": "device_boundaries", "operator": "verified"})
     requested = config.get("objective_mode")
     mode = requested or ("target" if thresholds or constraints else "explore")
     metric = config.get("objective_metric") or (thresholds[0]["metric"] if thresholds else "CVRMSE")
@@ -111,7 +113,13 @@ def _constraints(specs, result):
     for spec in specs:
         item = evidence.get(spec["metric"]) or {}
         value, state = None, "unknown"
-        if spec["metric"] != "extrapolation" and isinstance(item, dict):
+        if spec["metric"] == "device_boundaries":
+            probe = ((result.get("diagnostics") or {}).get("train") or {}).get("boundary_probe") or {}
+            # Development counterexamples can fail a candidate. They cannot certify
+            # the sealed engineering boundary set, including by an AI assertion.
+            if any(isinstance(rule, dict) and rule.get("status") == "fail" for rule in (probe.get("rules") or {}).values()):
+                state = "fail"
+        elif spec["metric"] != "extrapolation" and isinstance(item, dict):
             if item.get("evaluated_on") == "validate" and item.get("verified") is True:
                 value = _number(item.get("value"))
                 if value is not None and value >= 0:

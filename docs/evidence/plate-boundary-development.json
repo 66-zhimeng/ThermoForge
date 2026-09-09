@@ -1,0 +1,2235 @@
+{
+  "schema": "thermal-boundary.v1",
+  "suite": "plate-development.v1",
+  "seed": null,
+  "component": {
+    "ua_kw_k": 10,
+    "cp_kj_kg_k": 4.18,
+    "temperature_domain": [
+      1,
+      90
+    ],
+    "flow_domain": [
+      0.1,
+      20
+    ],
+    "parameter_source": "Synthetic software verification fixture; not identified site parameters",
+    "domain_source": "Synthetic numerical test envelope; not manufacturer or site approval",
+    "version": "plate-reference-fixture.v1"
+  },
+  "component_sha256": "89264028df63991a9ee218e2933db38c1b6923ad150eac29e43106291f472f1d",
+  "code_sha256": "5c28ce3fbe53846c863969f1837d018ae77e85957c6d6f08acc9777091080860",
+  "generator_sha256": "998562414f671e1360381a5767134b1232d06137fa2a50a0ff5f044d9aa9450b",
+  "tolerance": {
+    "absolute_kw": 1e-09,
+    "source": "fixed numerical tolerance; not sensor uncertainty"
+  },
+  "rules": {
+    "B01": {
+      "status": "unknown",
+      "reason": "input rejection checked; external dependency causality not certified",
+      "cases": [
+        {
+          "name": "undeclared_outlet",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 10.05,
+            "t_a_out": 10
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "input_contract",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        }
+      ]
+    },
+    "B02": {
+      "status": "not_applicable",
+      "reason": "passive exchanger has no controlled setpoint/capacity branch",
+      "cases": []
+    },
+    "B03": {
+      "status": "not_applicable",
+      "reason": "passive exchanger has no controlled setpoint/capacity branch",
+      "cases": []
+    },
+    "B04": {
+      "status": "not_applicable",
+      "reason": "passive exchanger has no controlled setpoint/capacity branch",
+      "cases": []
+    },
+    "B05": {
+      "status": "pass",
+      "reason": "executed numerical development cases only",
+      "cases": [
+        {
+          "name": "m_a",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 0,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "no_flow_outlet_undefined",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_a",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 0.05,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_a",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": -1,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 0
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "no_flow_outlet_undefined",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 0.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": -1
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        }
+      ]
+    },
+    "B06": {
+      "status": "pass",
+      "reason": "executed numerical development cases only",
+      "cases": [
+        {
+          "name": "drive",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 1,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.1922744140437232,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 1.0,
+              "t_b_out": 1.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "drive",
+          "inputs": {
+            "t_a": 23.25,
+            "t_b": 67.75,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.1922744140437232,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": -359.4378857505432,
+              "t_a_out": 31.806211424945683,
+              "t_b_out": 59.19378857505431
+            }
+          },
+          "max_balance_residual_kw": 1.7053025658242404e-13,
+          "status": "pass"
+        },
+        {
+          "name": "drive",
+          "inputs": {
+            "t_a": 1.00000001,
+            "t_b": 1,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.1922744140437232,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": 8.07725581047348e-08,
+              "t_a_out": 1.0000000080772558,
+              "t_b_out": 1.0000000019227442
+            }
+          },
+          "max_balance_residual_kw": 2.408685383961968e-15,
+          "status": "pass"
+        }
+      ]
+    },
+    "B07": {
+      "status": "pass",
+      "reason": "executed numerical development cases only",
+      "cases": [
+        {
+          "name": "t_a",
+          "inputs": {
+            "t_a": 0.999911,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "temperature_domain",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "t_a",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.1922744140437232,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": -179.7189428752716,
+              "t_a_out": 5.278105712472842,
+              "t_b_out": 18.971894287527157
+            }
+          },
+          "max_balance_residual_kw": 8.526512829121202e-14,
+          "status": "pass"
+        },
+        {
+          "name": "t_a",
+          "inputs": {
+            "t_a": 1.000089,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.1922744140437232,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": -179.7182239995001,
+              "t_a_out": 5.278177600049992,
+              "t_b_out": 18.97191139995001
+            }
+          },
+          "max_balance_residual_kw": 5.684341886080802e-14,
+          "status": "pass"
+        },
+        {
+          "name": "t_a",
+          "inputs": {
+            "t_a": 89.999911,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.1922744140437232,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": 539.1561097500432,
+              "t_a_out": 77.16561097500433,
+              "t_b_out": 36.08430002499567
+            }
+          },
+          "max_balance_residual_kw": 1.1368683772161603e-13,
+          "status": "pass"
+        },
+        {
+          "name": "t_a",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.1922744140437232,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": 539.1568286258148,
+              "t_a_out": 77.16568286258148,
+              "t_b_out": 36.08431713741852
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "t_a",
+          "inputs": {
+            "t_a": 90.000089,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "temperature_domain",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "t_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 0.999911,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "temperature_domain",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "t_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 1,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.1922744140437232,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": 539.1568286258148,
+              "t_a_out": 54.91568286258148,
+              "t_b_out": 13.834317137418525
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "t_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 1.000089,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.1922744140437232,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": 539.1561097500432,
+              "t_a_out": 54.91569997500433,
+              "t_b_out": 13.834389024995673
+            }
+          },
+          "max_balance_residual_kw": 1.1368683772161603e-13,
+          "status": "pass"
+        },
+        {
+          "name": "t_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 89.999911,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.1922744140437232,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": -179.71822399950008,
+              "t_a_out": 72.02808860005,
+              "t_b_out": 85.72182239995
+            }
+          },
+          "max_balance_residual_kw": 2.5579538487363607e-13,
+          "status": "pass"
+        },
+        {
+          "name": "t_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 90,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.1922744140437232,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": -179.7189428752716,
+              "t_a_out": 72.02810571247284,
+              "t_b_out": 85.72189428752716
+            }
+          },
+          "max_balance_residual_kw": 2.2737367544323206e-13,
+          "status": "pass"
+        },
+        {
+          "name": "t_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 90.000089,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "temperature_domain",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_a",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 0.0999801,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_a",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 0.1,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999488061,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 18.60099999904774,
+              "t_a_out": 23.250000002278128,
+              "t_b_out": 23.692786069629072
+            }
+          },
+          "max_balance_residual_kw": 4.618527782440651e-14,
+          "status": "pass"
+        },
+        {
+          "name": "m_a",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 0.10001990000000001,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.999999999948562,
+              "ntu": 23.918685157730167
+            },
+            "outputs": {
+              "q_a_to_b_kw": 18.60470159804301,
+              "t_a_out": 23.250000002288992,
+              "t_b_out": 23.692874184056823
+            }
+          },
+          "max_balance_residual_kw": 6.039613253960852e-14,
+          "status": "pass"
+        },
+        {
+          "name": "m_a",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 19.9999801,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.20173252414372925,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": 377.11888150054955,
+              "t_a_out": 63.23900410605012,
+              "t_b_out": 32.227097324395956
+            }
+          },
+          "max_balance_residual_kw": 1.7053025658242404e-13,
+          "status": "pass"
+        },
+        {
+          "name": "m_a",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 20,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.20173253391606025,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": 377.11889976895003,
+              "t_a_out": 63.2390083759695,
+              "t_b_out": 32.22709775926468
+            }
+          },
+          "max_balance_residual_kw": 5.684341886080802e-14,
+          "status": "pass"
+        },
+        {
+          "name": "m_a",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 20.0000199,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 0.0999801
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "m_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999488061,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 18.60099999904774,
+              "t_a_out": 67.30721393037092,
+              "t_b_out": 67.74999999772187
+            }
+          },
+          "max_balance_residual_kw": 2.5224267119483557e-13,
+          "status": "pass"
+        },
+        {
+          "name": "m_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 0.10001990000000001
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.999999999948562,
+              "ntu": 23.918685157730167
+            },
+            "outputs": {
+              "q_a_to_b_kw": 18.60470159804301,
+              "t_a_out": 67.30712581594318,
+              "t_b_out": 67.749999997711
+            }
+          },
+          "max_balance_residual_kw": 8.881784197001252e-14,
+          "status": "pass"
+        },
+        {
+          "name": "m_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 19.9999801
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.20173252414372925,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": 377.11888150054955,
+              "t_a_out": 58.772902675604044,
+              "t_b_out": 27.760995893949882
+            }
+          },
+          "max_balance_residual_kw": 1.7053025658242404e-13,
+          "status": "pass"
+        },
+        {
+          "name": "m_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.20173253391606025,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": 377.11889976895003,
+              "t_a_out": 58.77290224073532,
+              "t_b_out": 27.760991624030503
+            }
+          },
+          "max_balance_residual_kw": 5.684341886080802e-14,
+          "status": "pass"
+        },
+        {
+          "name": "m_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 20.0000199
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "flow_domain",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        }
+      ]
+    },
+    "B08": {
+      "status": "pass",
+      "reason": "executed numerical development cases only",
+      "cases": [
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 1,
+            "m_a": 0.1,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.959877135726627,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 1.0,
+              "t_b_out": 1.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 1,
+            "m_a": 0.1,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 1.0,
+              "t_b_out": 1.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 1,
+            "m_a": 20,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 1.0,
+              "t_b_out": 1.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 1,
+            "m_a": 20,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.10683760683760685,
+              "ntu": 0.11961722488038279
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 1.0,
+              "t_b_out": 1.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 90,
+            "m_a": 0.1,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.959877135726627,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": -35.709349203301976,
+              "t_a_out": 86.4290650796698,
+              "t_b_out": 4.5709349203302025
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 90,
+            "m_a": 0.1,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": -37.201999998299726,
+              "t_a_out": 89.99999999593237,
+              "t_b_out": 89.55500000002034
+            }
+          },
+          "max_balance_residual_kw": 3.694822225952521e-13,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 90,
+            "m_a": 20,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": -37.201999998299726,
+              "t_a_out": 1.4449999999796619,
+              "t_b_out": 1.0000000040676298
+            }
+          },
+          "max_balance_residual_kw": 7.105427357601002e-15,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 90,
+            "m_a": 20,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.10683760683760685,
+              "ntu": 0.11961722488038279
+            },
+            "outputs": {
+              "q_a_to_b_kw": -794.9145299145299,
+              "t_a_out": 10.508547008547009,
+              "t_b_out": 80.49145299145299
+            }
+          },
+          "max_balance_residual_kw": 2.2737367544323206e-13,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 1,
+            "m_a": 0.1,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.959877135726627,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 35.709349203301976,
+              "t_a_out": 4.5709349203302025,
+              "t_b_out": 86.4290650796698
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 1,
+            "m_a": 0.1,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 37.201999998299726,
+              "t_a_out": 1.0000000040676298,
+              "t_b_out": 1.4449999999796619
+            }
+          },
+          "max_balance_residual_kw": 7.105427357601002e-15,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 1,
+            "m_a": 20,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 37.201999998299726,
+              "t_a_out": 89.55500000002034,
+              "t_b_out": 89.99999999593237
+            }
+          },
+          "max_balance_residual_kw": 3.694822225952521e-13,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 1,
+            "m_a": 20,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.10683760683760685,
+              "ntu": 0.11961722488038279
+            },
+            "outputs": {
+              "q_a_to_b_kw": 794.9145299145299,
+              "t_a_out": 80.49145299145299,
+              "t_b_out": 10.508547008547009
+            }
+          },
+          "max_balance_residual_kw": 2.2737367544323206e-13,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 90,
+            "m_a": 0.1,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.959877135726627,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 90.0,
+              "t_b_out": 90.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 90,
+            "m_a": 0.1,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 90.0,
+              "t_b_out": 90.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 90,
+            "m_a": 20,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 90.0,
+              "t_b_out": 90.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "joint_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 90,
+            "m_a": 20,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.10683760683760685,
+              "ntu": 0.11961722488038279
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 90.0,
+              "t_b_out": 90.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        }
+      ]
+    },
+    "B09": {
+      "status": "pass",
+      "reason": "executed numerical development cases only",
+      "cases": [
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 1,
+            "m_a": 0.1,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.959877135726627,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 1.0,
+              "t_b_out": 1.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 1,
+            "m_a": 0.1,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 1.0,
+              "t_b_out": 1.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 1,
+            "m_a": 20,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 1.0,
+              "t_b_out": 1.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 1,
+            "m_a": 20,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.10683760683760685,
+              "ntu": 0.11961722488038279
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 1.0,
+              "t_b_out": 1.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 90,
+            "m_a": 0.1,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.959877135726627,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": -35.709349203301976,
+              "t_a_out": 86.4290650796698,
+              "t_b_out": 4.5709349203302025
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 90,
+            "m_a": 0.1,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": -37.201999998299726,
+              "t_a_out": 89.99999999593237,
+              "t_b_out": 89.55500000002034
+            }
+          },
+          "max_balance_residual_kw": 3.694822225952521e-13,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 90,
+            "m_a": 20,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": -37.201999998299726,
+              "t_a_out": 1.4449999999796619,
+              "t_b_out": 1.0000000040676298
+            }
+          },
+          "max_balance_residual_kw": 7.105427357601002e-15,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 90,
+            "m_a": 20,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.10683760683760685,
+              "ntu": 0.11961722488038279
+            },
+            "outputs": {
+              "q_a_to_b_kw": -794.9145299145299,
+              "t_a_out": 10.508547008547009,
+              "t_b_out": 80.49145299145299
+            }
+          },
+          "max_balance_residual_kw": 2.2737367544323206e-13,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 1,
+            "m_a": 0.1,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.959877135726627,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 35.709349203301976,
+              "t_a_out": 4.5709349203302025,
+              "t_b_out": 86.4290650796698
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 1,
+            "m_a": 0.1,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 37.201999998299726,
+              "t_a_out": 1.0000000040676298,
+              "t_b_out": 1.4449999999796619
+            }
+          },
+          "max_balance_residual_kw": 7.105427357601002e-15,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 1,
+            "m_a": 20,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 37.201999998299726,
+              "t_a_out": 89.55500000002034,
+              "t_b_out": 89.99999999593237
+            }
+          },
+          "max_balance_residual_kw": 3.694822225952521e-13,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 1,
+            "m_a": 20,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.10683760683760685,
+              "ntu": 0.11961722488038279
+            },
+            "outputs": {
+              "q_a_to_b_kw": 794.9145299145299,
+              "t_a_out": 80.49145299145299,
+              "t_b_out": 10.508547008547009
+            }
+          },
+          "max_balance_residual_kw": 2.2737367544323206e-13,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 90,
+            "m_a": 0.1,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.959877135726627,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 90.0,
+              "t_b_out": 90.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 90,
+            "m_a": 0.1,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 90.0,
+              "t_b_out": 90.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 90,
+            "m_a": 20,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 90.0,
+              "t_b_out": 90.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "balance_corner",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 90,
+            "m_a": 20,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.10683760683760685,
+              "ntu": 0.11961722488038279
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 90.0,
+              "t_b_out": 90.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        }
+      ]
+    },
+    "B10": {
+      "status": "pass",
+      "reason": "executed numerical development cases only",
+      "cases": [
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 1,
+            "m_a": 0.1,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.959877135726627,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 1.0,
+              "t_b_out": 1.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 1,
+            "m_a": 0.1,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 1.0,
+              "t_b_out": 1.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 1,
+            "m_a": 20,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 1.0,
+              "t_b_out": 1.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 1,
+            "m_a": 20,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.10683760683760685,
+              "ntu": 0.11961722488038279
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 1.0,
+              "t_b_out": 1.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 90,
+            "m_a": 0.1,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.959877135726627,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": -35.709349203301976,
+              "t_a_out": 86.4290650796698,
+              "t_b_out": 4.5709349203302025
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 90,
+            "m_a": 0.1,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": -37.201999998299726,
+              "t_a_out": 89.99999999593237,
+              "t_b_out": 89.55500000002034
+            }
+          },
+          "max_balance_residual_kw": 3.694822225952521e-13,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 90,
+            "m_a": 20,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": -37.201999998299726,
+              "t_a_out": 1.4449999999796619,
+              "t_b_out": 1.0000000040676298
+            }
+          },
+          "max_balance_residual_kw": 7.105427357601002e-15,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 1,
+            "t_b": 90,
+            "m_a": 20,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.10683760683760685,
+              "ntu": 0.11961722488038279
+            },
+            "outputs": {
+              "q_a_to_b_kw": -794.9145299145299,
+              "t_a_out": 10.508547008547009,
+              "t_b_out": 80.49145299145299
+            }
+          },
+          "max_balance_residual_kw": 2.2737367544323206e-13,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 1,
+            "m_a": 0.1,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.959877135726627,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 35.709349203301976,
+              "t_a_out": 4.5709349203302025,
+              "t_b_out": 86.4290650796698
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 1,
+            "m_a": 0.1,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 37.201999998299726,
+              "t_a_out": 1.0000000040676298,
+              "t_b_out": 1.4449999999796619
+            }
+          },
+          "max_balance_residual_kw": 7.105427357601002e-15,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 1,
+            "m_a": 20,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 37.201999998299726,
+              "t_a_out": 89.55500000002034,
+              "t_b_out": 89.99999999593237
+            }
+          },
+          "max_balance_residual_kw": 3.694822225952521e-13,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 1,
+            "m_a": 20,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.10683760683760685,
+              "ntu": 0.11961722488038279
+            },
+            "outputs": {
+              "q_a_to_b_kw": 794.9145299145299,
+              "t_a_out": 80.49145299145299,
+              "t_b_out": 10.508547008547009
+            }
+          },
+          "max_balance_residual_kw": 2.2737367544323206e-13,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 90,
+            "m_a": 0.1,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.959877135726627,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 90.0,
+              "t_b_out": 90.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 90,
+            "m_a": 0.1,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 90.0,
+              "t_b_out": 90.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 90,
+            "m_a": 20,
+            "m_b": 0.1
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.9999999999542962,
+              "ntu": 23.923444976076556
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 90.0,
+              "t_b_out": 90.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        },
+        {
+          "name": "thermal_limits",
+          "inputs": {
+            "t_a": 90,
+            "t_b": 90,
+            "m_a": 20,
+            "m_b": 20
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.10683760683760685,
+              "ntu": 0.11961722488038279
+            },
+            "outputs": {
+              "q_a_to_b_kw": 0.0,
+              "t_a_out": 90.0,
+              "t_b_out": 90.0
+            }
+          },
+          "max_balance_residual_kw": 0.0,
+          "status": "pass"
+        }
+      ]
+    },
+    "B11": {
+      "status": "unknown",
+      "reason": "not_implemented",
+      "cases": []
+    },
+    "B12": {
+      "status": "unknown",
+      "reason": "not_implemented",
+      "cases": []
+    },
+    "B13": {
+      "status": "unknown",
+      "reason": "not_implemented",
+      "cases": []
+    },
+    "B14": {
+      "status": "unknown",
+      "reason": "not_implemented",
+      "cases": []
+    },
+    "B15": {
+      "status": "unknown",
+      "reason": "not_implemented",
+      "cases": []
+    },
+    "B16": {
+      "status": "unknown",
+      "reason": "missing/null checked; timestamp/frozen-source checks require source adapter",
+      "cases": [
+        {
+          "name": "missing_t_a",
+          "inputs": {
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "input_contract",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "null_t_a",
+          "inputs": {
+            "t_a": null,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "missing_t_b",
+          "inputs": {
+            "t_a": 67.75,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "input_contract",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "null_t_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": null,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "missing_m_a",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "input_contract",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "null_m_a",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": null,
+            "m_b": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "missing_m_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 10.05
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "input_contract",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        },
+        {
+          "name": "null_m_b",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": null
+          },
+          "expected": "reject",
+          "actual": {
+            "status": "rejected",
+            "reason": "invalid_data",
+            "outputs": null
+          },
+          "max_balance_residual_kw": null,
+          "status": "pass"
+        }
+      ]
+    },
+    "B17": {
+      "status": "unknown",
+      "reason": "not_implemented",
+      "cases": []
+    },
+    "B18": {
+      "status": "unknown",
+      "reason": "not_implemented",
+      "cases": []
+    },
+    "B19": {
+      "status": "unknown",
+      "reason": "not_implemented",
+      "cases": []
+    },
+    "B20": {
+      "status": "pass",
+      "reason": "executed numerical development cases only",
+      "cases": [
+        {
+          "name": "positive_transfer_required",
+          "inputs": {
+            "t_a": 67.75,
+            "t_b": 23.25,
+            "m_a": 10.05,
+            "m_b": 10.05
+          },
+          "expected": "valid",
+          "actual": {
+            "status": "valid",
+            "reason": "constant_property_counterflow",
+            "raw": {
+              "effectiveness": 0.1922744140437232,
+              "ntu": 0.23804422861767716
+            },
+            "outputs": {
+              "q_a_to_b_kw": 359.4378857505432,
+              "t_a_out": 59.19378857505431,
+              "t_b_out": 31.806211424945683
+            }
+          },
+          "max_balance_residual_kw": 1.7053025658242404e-13,
+          "status": "pass"
+        }
+      ]
+    },
+    "B21": {
+      "status": "unknown",
+      "reason": "not_implemented",
+      "cases": []
+    }
+  },
+  "certified": false,
+  "independent_measurement": "unknown",
+  "sealed_boundary_set": "not_executed",
+  "limitations": "Synthetic constant-property component; no site parameters, hydraulic network or measured validation."
+}

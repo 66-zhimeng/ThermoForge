@@ -226,6 +226,18 @@ class ResearchService:
             "physics": full.get("physics"), "feedback_to_agents": False})
 
     def dispatch(self, method, params):
+        if method == "admission_catalog_preview":
+            from .admission import operator_catalog_preview
+            return operator_catalog_preview(self.fresh_context(), **params)
+        if method == "admission_catalog_publish":
+            from .admission import operator_catalog_publish
+            return operator_catalog_publish(self.fresh_context(), **params)
+        if method == "admission":
+            from .admission import operator_admission
+            return operator_admission(self.fresh_context(), **params)
+        if method in {"history_records", "history_prepare", "history_publish", "history_revoke", "history_grants"}:
+            from .history_operator import dispatch_history
+            return dispatch_history(self.store, method, params)
         if method == "health":
             return {"service": "thermoforge-v2", "pid": os.getpid(), "version": "2.0.0",
                     "roots": {"research": str(self.ctx.research_root), "vault": str(self.ctx.vault_root), "models": str(self.ctx.models_root)}}
