@@ -17,11 +17,12 @@ def guard_observed_development_dates(goal, timestamps, test_indices, holdout_obj
     if goal.get('goal_id') != 'RG-0033':
         return
     from zoneinfo import ZoneInfo
-    dates = {'2025-01-06', '2025-06-16'}
+    # Running-state feasibility study observed the first half of 2025.
+    development_start, development_end = '2025-01-01', '2025-07-01'
     inspected = [i for i, t in enumerate(timestamps)
-                 if t.astimezone(ZoneInfo('Asia/Shanghai')).date().isoformat() in dates]
+                 if development_start <= t.astimezone(ZoneInfo('Asia/Shanghai')).date().isoformat() < development_end]
     if set(inspected) & set(test_indices) or (inspected and holdout_objects):
-        raise ValueError('RG-0033: 2025-01-06 与 2025-06-16 已作为开发数据观察，不能进入最终时间/设备留出')
+        raise ValueError('RG-0033: 2025上半年已作为开发数据观察，不能进入最终时间/设备留出')
 
 
 def assess_physical_admission(ctx, goal, view, variables, *, catalog_override=None):
