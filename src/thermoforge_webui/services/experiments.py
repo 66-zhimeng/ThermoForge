@@ -130,9 +130,9 @@ def primary_surface(report: dict[str, Any]) -> tuple[str | None, dict[str, Any]]
     return None, {}
 
 
-def list_experiments(limit: int | None = None) -> list[ExperimentSummary]:
+def list_experiments(limit: int | None = None, *, root: Path | None = None) -> list[ExperimentSummary]:
     """所有实验，按开始时间倒序。目录里没有 report.json 的（跑挂了）跳过。"""
-    root = experiments_root()
+    root = Path(root) if root is not None else experiments_root()
     if not root.is_dir():
         return []
     rows: list[ExperimentSummary] = []
@@ -162,9 +162,16 @@ def list_experiments(limit: int | None = None) -> list[ExperimentSummary]:
     return rows[:limit] if limit else rows
 
 
-def load_detail(experiment_id: str) -> ExperimentDetail | None:
+def _experiment_directory(experiment_id: str, root: Path | None = None) -> Path:
+    import re
+    if not re.fullmatch(r"EXP-[0-9]+", experiment_id):
+        raise ValueError("Invalid experiment ID")
+    return (Path(root) if root is not None else experiments_root()) / experiment_id
+
+
+def load_detail(experiment_id: str, *, root: Path | None = None) -> ExperimentDetail | None:
     """单个实验的全部工件；顺带把缺失的 R² 从预测点补齐。"""
-    directory = experiments_root() / experiment_id
+    directory = _experiment_directory(experiment_id, root)
     report = _read_json(directory / "report.json")
     if not report:
         return None
@@ -191,7 +198,7 @@ def _backfill_r2(directory: Path, surfaces: dict[str, Any]) -> bool:
                and "R2" not in (surface.get("metrics") or {})]
     if not missing:
         return False
-    frame = load_predictions(directory.name)
+    frame = load_predictions(directory.name, root=directory.parent)
     if frame is None or frame.empty:
         return False
     filled = False
@@ -208,9 +215,9 @@ def _backfill_r2(directory: Path, surfaces: dict[str, Any]) -> bool:
     return filled
 
 
-def load_predictions(experiment_id: str) -> pd.DataFrame | None:
+def load_predictions(experiment_id: str, *, root: Path | None = None) -> pd.DataFrame | None:
     """预测点（surface / object_id / timestamp / y_true / y_pred）。"""
-    path = experiments_root() / experiment_id / "predictions.parquet"
+    path = _experiment_directory(experiment_id, root) / "predictions.parquet"
     if not path.is_file():
         return None
     try:

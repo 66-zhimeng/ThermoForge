@@ -46,6 +46,10 @@ GATE_LABELS = {
 def models_page() -> None:
     st.title("模型")
     copilot_banner("models")
+    source = st.radio("模型来源", ["V2 研发候选", "已登记模型包"], horizontal=True, key="models_source")
+    if source == "V2 研发候选":
+        _v2_candidates()
+        return
     registries = _load_registries()
     if not registries:
         empty_state("还没有发布的模型包",
@@ -128,3 +132,43 @@ def _versions(registry: dict[str, Any]) -> None:
                     f"{step.get('reason', '')}　（{step.get('actor')}）")
             st.caption("状态机只有回滚是反向边；跨级跳转会被 `can_transition` "
                        "拒绝，发布留痕绕不过去。")
+
+
+def _v2_candidates():
+    from .. import cache
+    from ..services.v2_exports import scoped_jobs, job_detail
+    snapshot = cache.overview_v2()
+    if snapshot.get("error"):
+        st.warning(snapshot["error"])
+    items = scoped_jobs(snapshot)
+    if not items:
+        st.info("还没有 V2 实验候选。可到 AI 自主研发创建研究。")
+        return
+    runs = list(dict.fromkeys(x["job"]["run_id"] for x in items))
+    run = st.selectbox("研究运行", runs, key="models_v2_run")
+    items = [x for x in items if x["job"]["run_id"] == run]
+    tracks = list(dict.fromkeys(x["job"]["track_id"] for x in items))
+    track = st.selectbox("研究轨迹", tracks, key="models_v2_track")
+    items = [x for x in items if x["job"]["track_id"] == track]
+    keys = {x["key"]: x for x in items}
+    selected = st.selectbox("候选实验", list(keys), format_func=lambda k: keys[k]["label"], key="models_v2_job")
+    item = keys[selected]
+    st.info("研发候选：未在本入口发布；仿真认证未确认。实验完成与模型上线是不同状态。")
+    st.caption(f"运行 {run} · 轨迹 {track} · 作业 {item['job']['id']}")
+    backend = item["backend"]
+    st.caption(f"研发 AI：{backend.get('model', '未记录')} / {backend.get('reasoning_effort', '未记录')}")
+    detail = job_detail(item)
+    if detail is None:
+        st.warning("实验工件暂不可用，以下展示原作业记录。")
+    else:
+        st.write(f"模型：{detail.model_label}；实验状态：{detail.status}")
+        if (detail.directory / "model").is_dir():
+            render_model_structure(detail.directory / "model", key_prefix="v2_model_" + selected)
+        else:
+            st.caption("此作业尚未产出可读取的模型制品。")
+        st.json({name: value for name, value in detail.surfaces.items()})
+    with st.expander("原始作业与验证证据"):
+        st.json(item["job"])
+    st.download_button("下载候选作业记录", json.dumps(item["job"], ensure_ascii=False, indent=2),
+                       file_name=item["job"]["id"] + ".json", mime="application/json", key="models_v2_download")
+    st.link_button("导出完整实验报告", "/report")

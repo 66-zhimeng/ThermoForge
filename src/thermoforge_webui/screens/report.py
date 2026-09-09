@@ -21,8 +21,10 @@ PREVIEW_HEIGHT = 640
 def report_page() -> None:
     st.title("报告导出")
     copilot_banner("report")
-    st.caption("本页展示传统实验。新自主研发的实验、来源与报告请到「AI 自主研发 → 运行与报告」查看。")
-    st.link_button("查看自主研发结果", "/research_v2")
+    source = st.radio("报告来源", ["V2 自主研发", "传统实验"], horizontal=True, key="report_source")
+    if source == "V2 自主研发":
+        _v2_report()
+        return
     summaries = cache.experiment_list()
     if not summaries:
         empty_state("还没有实验可以写进报告",
@@ -76,6 +78,15 @@ def report_page() -> None:
 
 
 def _downloads(document) -> None:
+    # Changing selection must invalidate previously generated download bytes.
+    import hashlib
+    identity = hashlib.sha256(repr((document.title, document.subtitle, [
+        (s.title, s.paragraphs, s.key_values, None if s.table is None else s.table.to_json(),
+         [f.key for f in s.figures]) for s in document.sections])).encode("utf8")).hexdigest()
+    if st.session_state.get("report_document_identity") != identity:
+        for key in ("report_html", "report_md", "report_pdf"):
+            st.session_state.pop(key, None)
+        st.session_state["report_document_identity"] = identity
     stamp = datetime.now().strftime("%Y%m%d_%H%M")
     st.markdown("#### 下载")
     columns = st.columns(3)
@@ -147,3 +158,54 @@ def _preview(document) -> None:
                                 key=f"preview_{figure.key}")
                 if figure.caption:
                     st.caption(figure.caption)
+
+
+def _v2_report():
+    from ..services.v2_exports import scoped_jobs, build_v2_report
+    snapshot = cache.overview_v2()
+    if snapshot.get("error"):
+        st.warning(snapshot["error"])
+    items = scoped_jobs(snapshot)
+    if not items:
+        st.info("还没有可导出的 V2 实验作业。")
+        return
+    runs = list(dict.fromkeys(x["job"]["run_id"] for x in items))
+    run = st.selectbox("研究运行", runs, key="report_v2_run")
+    items = [x for x in items if x["job"]["run_id"] == run]
+    tracks = list(dict.fromkeys(x["job"]["track_id"] for x in items))
+    track = st.selectbox("研究轨迹", ["全部轨迹"] + tracks, key="report_v2_track")
+    if track != "全部轨迹":
+        items = [x for x in items if x["job"]["track_id"] == track]
+    mapping = {x["key"]: x for x in items}
+    picked = st.multiselect("写进报告的作业", list(mapping), default=list(mapping)[:5],
+                            format_func=lambda k: mapping[k]["label"], key="report_v2_jobs")
+    title = st.text_input("报告标题", value="ThermoForge 自主研发实验报告", key="report_v2_title")
+    charts = st.checkbox("包含图表", value=True, key="report_v2_charts")
+    st.caption("只读取已生成的指标、预测和模型工件，不启动新的最终留出评价。失败作业也可导出。")
+    if not picked:
+        st.info("请选择至少一个作业。")
+        return
+    document = build_v2_report([mapping[k] for k in picked], title=title, subtitle=run, include_charts=charts)
+    from ..services.research_trace import build_trace, export_trace, load_events
+    with st.expander("研发过程附录下载"):
+        st.caption("点击后只读加载所选运行的研究记录及工具事件，不触发最终留出评价。")
+        trace_key = "report_trace_" + run
+        if st.button("加载研发过程附录", key="report_load_trace"):
+            from thermoforge_v2.client import V2Client
+            from ..context import RESEARCH_ROOT
+            try:
+                client = V2Client(research_root=RESEARCH_ROOT, autostart=False)
+                trace_snapshot = client.get_run(run)
+                events, complete = load_events(client, run)
+                st.session_state[trace_key] = build_trace(trace_snapshot, events=events, events_complete=complete)
+            except Exception as exc:
+                st.error("研发过程暂时无法读取：" + str(exc)[:300])
+        if trace_key in st.session_state:
+            trace_json, trace_md = export_trace(st.session_state[trace_key])
+            st.download_button("下载过程 JSON", trace_json, file_name=run + "-trace.json", mime="application/json", key="report_trace_json")
+            st.download_button("下载过程 Markdown", trace_md, file_name=run + "-trace.md", mime="text/markdown", key="report_trace_md")
+    if trace_key in st.session_state:
+        from ..services.v2_exports import append_trace
+        append_trace(document, st.session_state[trace_key])
+    _downloads(document)
+    _preview(document)

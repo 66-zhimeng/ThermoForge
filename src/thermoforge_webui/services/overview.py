@@ -22,10 +22,11 @@ def v2_snapshot(research_root: Path) -> dict:
         with sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True) as db:
             db.execute('BEGIN')
             runs = [json.loads(r[0]) for r in db.execute('SELECT data FROM runs')]
+            tracks = [json.loads(r[0]) for r in db.execute('SELECT data FROM tracks')]
             jobs = [json.loads(r[0]) for r in db.execute("SELECT data FROM records WHERE kind='jobs'")]
         runs.sort(key=lambda r: r.get('updated_at') or r.get('created_at') or 0, reverse=True)
         jobs.sort(key=lambda r: r.get('created_at') or 0, reverse=True)
-        return {'runs': runs, 'jobs': jobs, 'error': None}
+        return {'runs': runs, 'jobs': jobs, 'tracks': tracks, 'error': None}
     except (sqlite3.Error, OSError, ValueError) as exc:
         return {'runs': [], 'jobs': [], 'error': f'V2 研发记录暂时无法读取：{exc}'}
 

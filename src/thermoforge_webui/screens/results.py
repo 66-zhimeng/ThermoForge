@@ -82,6 +82,8 @@ def _autonomous_results() -> None:
     backend = run.get("effective_backend") or {}
     st.write(f"运行状态：{_label(run.get('status'))}；实际研发 AI：{backend.get('model', '未确认')} / {backend.get('reasoning_effort', '未确认')}")
     st.caption(f"创建：{_timestamp(run.get('created_at'))}；最近更新：{_timestamp(run.get('updated_at'))}")
+    from .research_trace import render_budget
+    render_budget(snapshot)
     if run.get("error"):
         st.error(_display(run["error"]))
     jobs = sorted(snapshot.get("jobs") or [], key=lambda j: str(j.get("created_at") or ""), reverse=True)
@@ -94,15 +96,44 @@ def _autonomous_results() -> None:
             rows.append({"请求": job["id"], "实验": result.get("experiment_id") or job.get("experiment_id"), "轨迹": job.get("track_id"),
                          "时间": _timestamp(job.get("finished_at") or job.get("started_at") or job.get("created_at")),
                          "状态": _label(job.get("status")),
-                         "模型": _display(result.get("model") or (job.get("request") or {}).get("model")),
-                         "验证指标": _display(result.get("metrics")) if feedback_allowed else "非搜索反馈，不展示",
+                         "模型": ((job.get("request") or {}).get("model") or {}).get("estimator", "未记录"),
+                         **{name: (result.get("metrics") or {}).get(name) if feedback_allowed else None for name in COMPARE_METRICS},
                          "失败原因": _display(result.get("error") or job.get("error") or result.get("failure_category"))})
         st.dataframe(rows, hide_index=True, width="stretch")
     else:
         st.info("该运行尚未产生实验请求；可能仍在准备方案。没有实验不代表已训练完成。")
-    render_diagnostics(jobs, f"results_{run_id}")
-    with st.expander("跨任务历史授权"):
-        render_history(client, run_id, snapshot.get("tracks") or [])
+    detail_tab, compare_tab, evidence_tab = st.tabs(["单实验详情", "多实验对比", "研发过程与来源"])
+    from pathlib import Path
+    from dataclasses import replace
+    roots = {t["track_id"]: Path(t["research_root"]) / "experiments"
+             for t in snapshot.get("tracks", []) if t.get("research_root")}
+    with detail_tab:
+        if jobs:
+            job_id = st.selectbox("实验", [j["id"] for j in jobs],
+                format_func=lambda k: next(f"{j.get('track_id')} / {j.get('experiment_id') or (j.get('result') or {}).get('experiment_id', '未生成')} · {_label(j.get('status'))} · {k}" for j in jobs if j['id']==k),
+                key="results_v2_experiment")
+            job = next(j for j in jobs if j["id"] == job_id)
+            exp_id = job.get("experiment_id") or (job.get("result") or {}).get("experiment_id")
+            root = roots.get(job.get("track_id"))
+            detail = exp_service.load_detail(exp_id, root=root) if root and exp_id else None
+            if detail:
+                _render_detail(detail)
+            else:
+                st.info("此请求尚无完整实验工件，以上展示已保存的反馈。")
+            render_diagnostics([job], f"results_{run_id}_{job_id}")
+    with compare_tab:
+        summaries = []
+        for track, root in roots.items():
+            # Composite identities prevent EXP-0002 from different tracks colliding.
+            summaries.extend(replace(item, experiment_id=f"{track}/{item.experiment_id}")
+                             for item in exp_service.list_experiments(root=root))
+        _compare(summaries, enrich=False)
+    with evidence_tab:
+        from .research_trace import render_trace
+        render_trace(client, snapshot)
+        with st.expander("跨任务历史授权"):
+            render_history(client, run_id, snapshot.get("tracks") or [])
+
 
 
 # ---------------------------------------------------------------- 单实验
@@ -120,8 +151,14 @@ def _single(summaries: list[exp_service.ExperimentSummary]) -> None:
         st.error("读不到这个实验的报告文件。")
         return
 
+    _render_detail(detail, legacy_usage=True)
+
+
+def _render_detail(detail, *, legacy_usage=False) -> None:
+    """Both research engines share the same artifact presentation."""
     _header(detail)
-    _usage_block(detail)
+    if legacy_usage:
+        _usage_block(detail)
     if detail.status != "completed":
         _failure(detail)
         return
@@ -137,7 +174,7 @@ def _single(summaries: list[exp_service.ExperimentSummary]) -> None:
         "评估面", surfaces, index=surfaces.index(default),
         format_func=lambda s: SURFACE_LABELS.get(s, s), key="results_surface")
 
-    predictions = cache.predictions(detail.experiment_id)
+    predictions = exp_service.load_predictions(detail.experiment_id, root=detail.directory.parent)
     objects = series.objects_in(predictions, str(surface))
     object_id = None
     if len(objects) > 1:
@@ -389,7 +426,7 @@ def _raw_points(detail: exp_service.ExperimentDetail, predictions,
 # ---------------------------------------------------------------- 对比
 
 
-def _compare(summaries: list[exp_service.ExperimentSummary]) -> None:
+def _compare(summaries: list[exp_service.ExperimentSummary], *, enrich=True) -> None:
     completed = [item for item in summaries if item.status == "completed"]
     if not completed:
         st.info("还没有跑完的实验可以对比。")
@@ -408,8 +445,9 @@ def _compare(summaries: list[exp_service.ExperimentSummary]) -> None:
         st.caption("选至少一个实验。")
         return
 
-    with st.spinner("补齐 R²…"):
-        chosen = exp_service.enrich_with_r2(chosen)
+    if enrich:
+        with st.spinner("补齐 R²…"):
+            chosen = exp_service.enrich_with_r2(chosen)
 
     metric = st.radio("排序指标", COMPARE_METRICS, horizontal=True,
                       key="compare_metric")

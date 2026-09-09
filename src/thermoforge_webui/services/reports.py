@@ -323,7 +323,7 @@ def _structure_figures(experiment_id: str,
 
 def _experiment_figures(detail: exp_service.ExperimentDetail) -> list[Figure]:
     figures: list[Figure] = []
-    predictions = exp_service.load_predictions(detail.experiment_id)
+    predictions = exp_service.load_predictions(detail.experiment_id, root=detail.directory.parent)
     surfaces = exp_service.surface_options(detail)
     surface = next((s for s in ("A", "C", "validate") if s in surfaces),
                    surfaces[0] if surfaces else None)
