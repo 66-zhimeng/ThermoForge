@@ -15,6 +15,9 @@ def _surface(value: Any) -> dict[str, Any]:
     result: dict[str, Any] = {"status": "available" if metrics else "unavailable", "metrics": metrics}
     if isinstance(count, (int, float)) and not isinstance(count, bool) and math.isfinite(count) and count >= 0:
         result["n_samples"] = int(count)
+    for key in ("diagnostics", "boundary_probe", "undefined", "mape_valid_fraction"):
+        if key in surface:
+            result[key] = surface[key]
     if not metrics:
         result["reason"] = "本次实验未提供该面可用指标；不能以其他评价面替代。"
     return result

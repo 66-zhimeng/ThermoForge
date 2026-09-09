@@ -188,3 +188,15 @@ def test_acceptance_mode_does_not_use_report_reserve_or_block_new_jobs(tmp_path)
     job = store.reserve_job(rid, "candidate-1", "legacy-idea", {"model": "linear"}, "legacy")
     assert job["fresh"] is True
     assert store.start_job(job["id"])["started"] is True
+
+
+def test_local_reserve_blocks_only_spent_candidate_and_releases(tmp_path):
+    store, rid = setup_run(tmp_path, budget=3000000, candidates=2)
+    store.control(rid, "update", changes={"token_budget_per_track": 1000000})
+    store.update_track(rid, "candidate-1", {"usage": {"total": {"totalTokens": 800000}}})
+    with pytest.raises(V2Error, match="报告"):
+        proposal(store, rid)
+    other = idea(store, rid, "candidate-2")
+    assert store.commit_proposal(rid, "candidate-2", other["id"], MODEL, {"purpose": "explore"}, "other")
+    store.control(rid, "update", changes={"token_budget_per_track": 2000000})
+    assert proposal(store, rid, "after-increase")

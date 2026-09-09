@@ -99,9 +99,12 @@ class AutonomyMixin:
                 "report_token_reserve": max(reserve, int(current.get("reserve_tokens") or 0)) if closing else reserve,
                 "tokens_remaining": remaining}
 
-    def _require_research_budget(self, db, run):
+    def _require_research_budget(self, db, run, track_id=None):
         state = self._advance_autonomy(db, run)
-        if state["closing_for_tokens"]:
+        from .track_budget import track_budget
+        row = db.execute("SELECT data FROM tracks WHERE run_id=? AND id=?", (run["run_id"], track_id)).fetchone()
+        local_closing = bool(row and track_budget(run, json.loads(row[0]))["track_closing_for_tokens"])
+        if state["closing_for_tokens"] or local_closing:
             # This guard precedes any new proposal/job write. Preserve the closure
             # decision and event even though the caller receives a rejected request.
             db.commit()
@@ -166,7 +169,7 @@ class AutonomyMixin:
                 return existing | {"fresh": False}
             if run["status"] != "running" or _records(db, run_id, "stops", track_id):
                 raise V2Error("TFV2-STATE", "轨迹已停止或研究不接受提案")
-            self._require_research_budget(db, run)
+            self._require_research_budget(db, run, track_id)
             if not db.execute("SELECT 1 FROM tracks WHERE run_id=? AND id=?", (run_id, track_id)).fetchone():
                 raise V2Error("TFV2-NOT-FOUND", track_id)
             idea = next((i for i in _records(db, run_id, "ideas", track_id) if i["id"] == idea_id), None)

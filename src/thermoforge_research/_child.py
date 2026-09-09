@@ -388,7 +388,7 @@ def run(spec_path: Path) -> dict[str, Any]:
     prediction_frames: list[pd.DataFrame] = []
 
     surfaces: dict[str, pd.DataFrame] = {
-        "validate": subsets["validate"], "A": subsets["test"],
+        "train": train_df, "validate": subsets["validate"], "A": subsets["test"],
     }
     if holdout_set:
         # 面 B：未见设备 × 已见时间（< 测试起点）；面 C：未见设备 × 未来
@@ -410,6 +410,13 @@ def run(spec_path: Path) -> dict[str, Any]:
             object_ids=sub["object_id"].astype(str).tolist(),
         )
         metrics_doc["surfaces"][surface] = report.to_dict()
+        if surface in {"train", "validate"}:
+            from thermoforge_research.diagnostics import residual_diagnostics, fan_boundary_probe
+            metrics_doc["surfaces"][surface]["diagnostics"] = residual_diagnostics(sub, y_true, y_pred, features)
+            if surface == "train":
+                metrics_doc["surfaces"][surface]["boundary_probe"] = fan_boundary_probe(
+                    model, _model_frame(train_df, features), features, target)
+
         prediction_frames.append(pd.DataFrame({
             "surface": surface,
             "object_id": sub["object_id"].astype(str).to_numpy(),

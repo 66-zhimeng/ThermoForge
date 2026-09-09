@@ -5,6 +5,7 @@ import asyncio
 import json
 
 from .objectives import evaluate_objective
+from .track_budget import track_budget
 from .turn_context import visible_objective_evidence
 
 
@@ -39,7 +40,10 @@ async def run_candidate(engine, rid, tid):
         if not engine._can_continue(rid, tid):
             break
         state = store.autonomy_state(rid)
-        closing_for_tokens = state.get("closing_for_tokens", False)
+        own_budget = track_budget(run, track)
+        closing_for_tokens = state.get("closing_for_tokens", False) or own_budget["track_closing_for_tokens"]
+        if own_budget["track_closing_for_tokens"]:
+            state = {**state, "tokens_remaining": own_budget["track_tokens_remaining"]}
         if proposals and not state["proposal_barrier_open"] and not closing_for_tokens:
             store.update_track(rid, tid, {"status": "waiting", "phase": "awaiting_independent_proposals"})
             await asyncio.sleep(0.2)

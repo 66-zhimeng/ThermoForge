@@ -1643,7 +1643,9 @@ def _metrics_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     metrics = report.get("metrics") or {}
     surfaces = {
         name: {"n_samples": surf.get("n_samples"),
-               "metrics": surf.get("metrics")}
+               "metrics": surf.get("metrics"),
+               **({key: surf[key] for key in ("diagnostics", "boundary_probe", "undefined", "mape_valid_fraction") if key in surf}
+                  if name in {"train", "validate"} else {})}
         for name, surf in (metrics.get("surfaces") or {}).items()
     }
     physics = report.get("physics") or {}

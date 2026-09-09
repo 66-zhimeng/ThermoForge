@@ -343,7 +343,7 @@ class RunStore(AutonomyMixin):
                 if previous:
                     db.execute("INSERT INTO job_keys VALUES(?,?,?,?,?)", (run_id, track_id, idempotency_key, previous["id"], digest))
                     return previous | {"fresh": False}
-                if not self._require_research_budget(db, run)["proposal_barrier_open"]:
+                if not self._require_research_budget(db, run, track_id)["proposal_barrier_open"]:
                     raise V2Error("TFV2-PHASE", "首轮提案尚未齐备；结束当前回合，由软件等待并继续")
                 track = json.loads(db.execute("SELECT data FROM tracks WHERE run_id=? AND id=?", (run_id, track_id)).fetchone()[0])
                 if track.get("turns", 0) > 0 and any(json.loads(r[0]).get("research_turn") == track["turns"] for r in db.execute(

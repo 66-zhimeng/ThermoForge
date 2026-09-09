@@ -235,9 +235,10 @@ def build_turn_context(store, rid, tid, *, limit=16):
         hint.update(goal={k: goal[k] for k in ("goal_id", "name", "purpose", "target", "candidate_inputs", "acceptance") if k in goal},
                     metrics=protocol.get("metrics"), validation=protocol.get("validation"),
                     note="这是协议摘要；实现模型前按需 research_protocol 获取完整接口。")
+    from .track_budget import track_budget
     config, own_jobs = run["config"], store.records(rid, "jobs", tid)
     envelope = {"protocol": hint, "objective_contract": run.get("objective_contract"), "research_stage": state["stage"],
-        "budget": {"token_budget_per_track": config.get("token_budget_per_track"), "tokens_remaining": max(0, config["token_budget"] - run["tokens_used"]),
+        "budget": {**track_budget(run, track), "token_budget_per_track": config.get("token_budget_per_track"), "tokens_remaining": max(0, config["token_budget"] - run["tokens_used"]),
                    "turns_remaining": max(0, config["max_turns"] - track["turns"]),
                    "experiments_remaining": max(0, min(config["max_experiments"] - run["experiments_reserved"],
                                                        config["max_experiments_per_track"] - len(own_jobs))),

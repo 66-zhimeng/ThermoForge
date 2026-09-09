@@ -1,0 +1,14 @@
+"""Per-track accounting and measured report reserve, independent of global budget."""
+
+def track_budget(run, track):
+    usage = track.get("usage") or {}
+    def tokens(part):
+        return max(int(part.get("totalTokens") or 0),
+                   int(part.get("inputTokens") or 0) + int(part.get("outputTokens") or 0))
+    used = tokens(usage.get("total") or {})
+    limit = run["config"].get("token_budget_per_track")
+    remaining = max(0, limit - used) if limit is not None else None
+    reserve = max((limit + 3) // 4, (tokens(usage.get("last") or {}) * 24 + 4) // 5) if limit else 0
+    return {"track_tokens_used": used, "track_tokens_remaining": remaining,
+            "track_report_reserve": reserve,
+            "track_closing_for_tokens": remaining is not None and remaining <= reserve}

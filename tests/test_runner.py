@@ -56,6 +56,10 @@ def test_run_experiment_produces_artifacts(env, tmp_path):
     experiment, report = _register_and_run(env, exp_id)
     assert report["status"] == "completed", report.get("error")
     assert report["exit_status"] == 0
+    assert report["metrics"]["surfaces"]["train"]["n_samples"] > 0
+    assert "diagnostics" in report["metrics"]["surfaces"]["validate"]
+    assert "diagnostics" not in report["metrics"]["surfaces"]["A"]
+
     assert report["duration_seconds"] > 0
 
     exp_dir = tmp_path / "research" / "experiments" / exp_id
