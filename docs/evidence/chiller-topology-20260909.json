@@ -1,0 +1,50 @@
+{
+  "revision": "user-confirmed-20260909",
+  "source": "User confirmation in current task: parallel headers; pump/chiller mapping by matching sequence number.",
+  "base_url": "http://172.16.2.13:18080",
+  "chilled_headers": [
+    "chw_01",
+    "chw_02"
+  ],
+  "cooling_headers": [
+    "cw_01",
+    "cw_02"
+  ],
+  "header_arrangement": "parallel",
+  "interpretation_note": "Repeated cooling-header wording interpreted as both chilled and cooling header pairs, consistent with preceding inlet-temperature request.",
+  "pump_chiller_mapping": {
+    "ch_01": {
+      "cooling_pump": "cwp_01",
+      "chilled_pump": "chwp_01"
+    },
+    "ch_02": {
+      "cooling_pump": "cwp_02",
+      "chilled_pump": "chwp_02"
+    },
+    "ch_03": {
+      "cooling_pump": "cwp_03",
+      "chilled_pump": "chwp_03"
+    },
+    "ch_04": {
+      "cooling_pump": "cwp_04",
+      "chilled_pump": "chwp_04"
+    }
+  },
+  "evaporator_inlet": {
+    "method": "flow-weighted parallel chilled-header return temperature",
+    "sources": [
+      "chw_01.f",
+      "chw_01.t_return",
+      "chw_02.f",
+      "chw_02.t_return"
+    ],
+    "kind": "estimated"
+  },
+  "condenser_branch_flow": {
+    "method": "sum parallel cooling-header flow, distribute by running corresponding pump frequency / sum running pump frequencies",
+    "kind": "estimated",
+    "hydraulic_validation": "pending; correspondence does not establish proportional flow law"
+  },
+  "invalid_data_policy": "Reject missing/nonfinite/negative flows, missing active-branch temperatures, missing/inconsistent pump states, positive header flow with zero active frequency sum. No numeric fallback. Zero total flow has undefined mixed temperature.",
+  "admission_status": "Topology evidence recorded; expanded frozen snapshot, label lineage and estimation validation still required."
+}

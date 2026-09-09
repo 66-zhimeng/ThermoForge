@@ -1,0 +1,151 @@
+{
+  "checked_at": "2026-09-09T09:02:12.720843+00:00",
+  "base_url": "http://172.16.2.13:18080",
+  "history_window": "2025-04-26 Asia/Shanghai development only",
+  "summary": [
+    {
+      "thing_model": "chw",
+      "instance_id": "chw_01",
+      "thing_property": "f",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 1321.01,
+      "max": 1638.65
+    },
+    {
+      "thing_model": "chw",
+      "instance_id": "chw_01",
+      "thing_property": "t_return",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 22.12,
+      "max": 23.29
+    },
+    {
+      "thing_model": "chw",
+      "instance_id": "chw_02",
+      "thing_property": "f",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 1345.58,
+      "max": 1667.49
+    },
+    {
+      "thing_model": "chw",
+      "instance_id": "chw_02",
+      "thing_property": "t_return",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 22.12,
+      "max": 23.29
+    },
+    {
+      "thing_model": "cw",
+      "instance_id": "cw_01",
+      "thing_property": "f",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 1317.95,
+      "max": 2182.71
+    },
+    {
+      "thing_model": "cw",
+      "instance_id": "cw_01",
+      "thing_property": "t_supply",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 20.41,
+      "max": 28.04
+    },
+    {
+      "thing_model": "cw",
+      "instance_id": "cw_02",
+      "thing_property": "f",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 1107.52,
+      "max": 1945.95
+    },
+    {
+      "thing_model": "cw",
+      "instance_id": "cw_02",
+      "thing_property": "t_supply",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 20.41,
+      "max": 28.04
+    },
+    {
+      "thing_model": "cwp",
+      "instance_id": "cwp_01",
+      "thing_property": "status_frequency",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 30.16,
+      "max": 47.77
+    },
+    {
+      "thing_model": "cwp",
+      "instance_id": "cwp_01",
+      "thing_property": "status_run",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 1.0,
+      "max": 1.0
+    },
+    {
+      "thing_model": "cwp",
+      "instance_id": "cwp_02",
+      "thing_property": "status_frequency",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 34.06,
+      "max": 47.56
+    },
+    {
+      "thing_model": "cwp",
+      "instance_id": "cwp_02",
+      "thing_property": "status_run",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 1.0,
+      "max": 1.0
+    },
+    {
+      "thing_model": "cwp",
+      "instance_id": "cwp_03",
+      "thing_property": "status_frequency",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 29.69,
+      "max": 40.51
+    },
+    {
+      "thing_model": "cwp",
+      "instance_id": "cwp_03",
+      "thing_property": "status_run",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 1.0,
+      "max": 1.0
+    },
+    {
+      "thing_model": "cwp",
+      "instance_id": "cwp_04",
+      "thing_property": "status_frequency",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 0.0,
+      "max": 0.0
+    },
+    {
+      "thing_model": "cwp",
+      "instance_id": "cwp_04",
+      "thing_property": "status_run",
+      "count": 96,
+      "numeric_count": 96,
+      "min": 0.0,
+      "max": 0.0
+    }
+  ]
+}
