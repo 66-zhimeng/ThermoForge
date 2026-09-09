@@ -74,7 +74,22 @@ def render_diagnostics(jobs, run_id):
                   if isinstance(residual.get(name), dict)]
         if groups:
             st.dataframe(groups, hide_index=True, width="stretch")
+        for name, values in (residual.get("features") or {}).items():
+            if values.get("residual_bins"):
+                with st.expander(f"{label} · {name} 区间误差"):
+                    st.dataframe(values["residual_bins"], hide_index=True, width="stretch")
         probe = part.get("boundary_probe") or {}
+        from thermoforge_research.diagnostics import boundary_issue_summary
+        summary = boundary_issue_summary(probe)
+        st.write("边界问题定位")
+        if summary["status"] == "not_recorded":
+            st.info(summary["reason"])
+        else:
+            st.caption(f"执行用例 {summary['case_count']} · 失败 {summary['failed_case_count']} · 未知 {summary['unknown_case_count']}；仅为开发测试。")
+            if summary["issues"]:
+                st.dataframe(summary["issues"], hide_index=True, width="stretch")
+            if summary.get("unknown_rules"):
+                st.caption("证据不足的规则：" + ", ".join(summary["unknown_rules"]))
         if probe:
             st.write(f"边界探针：{probe.get('status', 'unknown')} · 认证：{probe.get('certified', False)}")
             if probe.get("hard_gate"):
@@ -83,8 +98,11 @@ def render_diagnostics(jobs, run_id):
                 st.dataframe([{"规则": key, "状态": value.get("status", "unknown"),
                                "原因": value.get("reason"), "执行用例数": len(value.get("cases", []))}
                               for key, value in probe["rules"].items()], hide_index=True, width="stretch")
-            if probe.get("cases"):
-                st.dataframe(probe["cases"], hide_index=True, width="stretch")
+            cases = [{"rule": rule, **case} for rule, value in (probe.get("rules") or {}).items()
+                     for case in value.get("cases", [])] or probe.get("cases", [])
+            if cases:
+                with st.expander(f"{label} · 完整边界输入与输出"):
+                    st.json(cases, expanded=True)
         st.json(part, expanded=True)
     for key in ("bias", "generalization_gap", "physics", "boundary_probe", "device_boundaries"):
         if key in diagnostics:

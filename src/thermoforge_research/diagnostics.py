@@ -7,7 +7,14 @@ def residual_diagnostics(frame, y, prediction, features):
     error = np.asarray(prediction) - np.asarray(y)
     def summary(mask):
         selected = error[mask]
-        return {"n": int(len(selected)), "mae": float(np.abs(selected).mean()) if len(selected) else None,
+        absolute = np.abs(selected)
+        predicted = np.asarray(prediction)[mask]
+        return {"n": int(len(selected)), "mae": float(absolute.mean()) if len(selected) else None,
+                "rmse": float(np.sqrt(np.mean(selected**2))) if len(selected) else None,
+                "p95_absolute_error": float(np.quantile(absolute, .95)) if len(selected) else None,
+                "max_absolute_error": float(absolute.max()) if len(selected) else None,
+                "negative_prediction_count": int((predicted < 0).sum()),
+                "minimum_prediction": float(predicted.min()) if len(selected) else None,
                 "bias_prediction_minus_actual": float(selected.mean()) if len(selected) else None}
     result = {"all": summary(np.ones(len(error), dtype=bool)),
               "zero_target": summary(np.asarray(y) == 0),
@@ -16,6 +23,8 @@ def residual_diagnostics(frame, y, prediction, features):
         values = frame[name].to_numpy(dtype=float)
         edges = np.unique(np.quantile(values, [0, .25, .5, .75, 1]))
         bins = []
+        if len(edges) == 1:
+            bins.append({"lower": float(edges[0]), "upper": float(edges[0]), **summary(values == edges[0])})
         for i in range(len(edges)-1):
             mask = (values >= edges[i]) & ((values <= edges[i+1]) if i == len(edges)-2 else (values < edges[i+1]))
             bins.append({"lower": float(edges[i]), "upper": float(edges[i+1]), **summary(mask)})
@@ -48,12 +57,16 @@ def fan_boundary_probe(model, train_frame, features, target):
                                   ("infinite_input", float("inf"), "reject")]:
         frame = train_frame.iloc[:1].copy()
         frame[features[0]] = value
-        case = {"name": name, "input": str(value) if not np.isfinite(value) else value, "expected": expected}
+        case = {"name": name, "input": str(value) if not np.isfinite(value) else value, "expected": expected,
+                "input_unit": "Hz", "output_unit": "kW"}
         try:
             predicted = np.asarray(model.predict(frame), dtype=float).reshape(-1)
             valid = len(predicted) == 1 and np.isfinite(predicted[0])
             case["actual"] = float(predicted[0]) if valid else "invalid_prediction"
-            case["status"] = ("pass" if valid and predicted[0] >= 0 else "fail") if expected == "finite_nonnegative" else ("fail" if expected == "reject" else "unknown")
+            case["status"] = ("fail" if valid and predicted[0] < 0 else
+                              ("pass" if valid else "fail") if expected == "finite_nonnegative" else
+                              "fail" if expected == "reject" or not valid else "unknown")
+            case["violation_magnitude"] = max(0., -float(predicted[0])) if valid else None
         except (ValueError, TypeError, KeyError) as exc:
             case.update(actual="rejected", error=str(exc)[:300], status="pass" if expected == "reject" else ("unknown" if expected.startswith("unverified") else "fail"))
         except Exception as exc:
@@ -103,14 +116,14 @@ def _fan_rules(model, train_frame, features, target):
              for i in range(1, 22)}
     probe = fan_boundary_probe(model, train_frame, features, target)
     if probe.get('status') in {'unsupported', 'unavailable'}:
-        return {**_boundary_envelope(rules, suite='fan-development.v2', evidence=probe),
+        return {**_boundary_envelope(rules, suite='fan-development.v3', evidence=probe),
                 'status': probe['status']}
     # Use the declared inputs and required row identity only, never target columns.
     allowed = list(features) + [k for k in ('object_id', 'timestamp') if k in train_frame and k not in features]
     frame = train_frame[allowed].copy()
     if frame.empty or not np.isfinite(frame[features].to_numpy(dtype=float)).all():
         rules['B20'].update(status='fail', reason='empty_or_nonfinite_training_inputs')
-        return _boundary_envelope(rules, suite='fan-development.v2')
+        return _boundary_envelope(rules, suite='fan-development.v3')
     model = copy.deepcopy(model)
     def record(rule, name, data, predicate, expected, reject=False, allow_refusal=False):
         case = {'name': name, 'expected': expected,
@@ -119,6 +132,8 @@ def _fan_rules(model, train_frame, features, target):
             result = np.asarray(model.predict(data), dtype=float).reshape(-1)
             finite = len(result) == len(data) and np.isfinite(result).all()
             case['actual'] = result.tolist() if finite else 'invalid_prediction'
+            if finite and 'nonnegative' in expected:
+                case['violation_magnitude'] = max(0., -float(result.min()))
             case['status'] = 'pass' if finite and not reject and predicate(result) else 'fail'
             output = result if finite else None
         except (ValueError, TypeError, KeyError) as exc:
@@ -146,6 +161,11 @@ def _fan_rules(model, train_frame, features, target):
         contaminated['__undeclared_actual_outlet__'] = -987654321.
         record('B01', 'irrelevant_output_columns', contaminated,
                lambda p: bool(np.allclose(p, predicted, rtol=0, atol=1e-9)), 'declared-input output invariant or explicit extra-input refusal', allow_refusal=True)
+    # Fixed-size one-input sweep catches failures between the two endpoints.
+    grid = frame.iloc[[0] * 17].copy()
+    grid[features[0]] = np.linspace(float(frame[features[0]].min()), float(frame[features[0]].max()), 17)
+    record('B07', 'in_domain_response_curve', grid, lambda p: bool((p >= 0).all()),
+           'finite nonnegative; sampled shape only, no assumed global monotonicity')
     record('B16', 'missing_frequency', observed.drop(columns=features), lambda p: False, 'explicit refusal', reject=True)
     for case in probe.get('cases', []):
         rule = 'B16' if case['name'] in {'nan_input', 'infinite_input'} else 'B07'
@@ -160,8 +180,36 @@ def _fan_rules(model, train_frame, features, target):
         code_hash = hashlib.sha256(inspect.getsource(type(model)).encode()).hexdigest()
     except (OSError, TypeError):
         code_hash = None
-    return {**_boundary_envelope(rules, suite='fan-development.v2', evidence=probe),
+    return {**_boundary_envelope(rules, suite='fan-development.v3', evidence=probe),
             'component_type': 'fan', 'model_code_sha256': code_hash,
             'observed_training_rows': len(frame), 'sampled_rows': len(observed),
             'tolerance': {'absolute': 1e-9, 'relative': 0, 'source': 'fixed numerical consistency only'},
             'limitations': 'Frequency-to-power under observed network only; not a hydraulic fan component. Unknown rules block simulation certification.'}
+
+
+def boundary_issue_summary(probe):
+    """Bounded factual summary of executed probes, never a certification claim."""
+    if not isinstance(probe, dict) or not probe:
+        return {"status": "not_recorded", "case_count": 0, "issues": [],
+                "reason": "没有保存边界测试结果，不能视为通过。"}
+    rules = probe.get("rules") or {}
+    rows = [(key, case) for key, rule in rules.items() for case in rule.get("cases", [])]
+    if not rows:
+        rows = [("probe", case) for case in probe.get("cases", [])]
+    failures = [(key, case) for key, case in rows if case.get("status") == "fail"]
+    unknown = [key for key, rule in rules.items() if rule.get("status") == "unknown"]
+    issues = []
+    for key, case in failures[:8]:
+        issues.append({"rule": key, "case": case.get("name"), "expected": case.get("expected"),
+                       "actual": case.get("actual"), "input": case.get("inputs", case.get("input")),
+                       "violation_magnitude": case.get("violation_magnitude"),
+                       "next_check": "检查该用例对应的预测分支和约束；修订后复测同一输入，不能只裁剪结果。"})
+    failed_rules = [key for key, rule in rules.items() if rule.get("status") == "fail"]
+    return {"status": "fail" if failures or failed_rules else "unknown", "case_count": len(rows),
+            "failed_rules": failed_rules,
+            "failed_case_count": len(failures),
+            "passed_case_count": sum(c.get("status") == "pass" for _, c in rows),
+            "unknown_case_count": sum(c.get("status") not in {"pass", "fail"} for _, c in rows),
+            "unknown_rules": unknown, "issues": issues,
+            "issues_truncated": len(failures) > len(issues),
+            "reason": "仅为开发边界诊断；通过的用例不代表完整规则或仿真认证通过。"}

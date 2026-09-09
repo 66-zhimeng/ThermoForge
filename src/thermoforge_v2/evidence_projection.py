@@ -61,7 +61,7 @@ def _safe_development_diagnostics(item):
     result = {}
     residual = item.get("diagnostics")
     if isinstance(residual, Mapping):
-        summary_keys = ("n", "mae", "bias_prediction_minus_actual")
+        summary_keys = ("n", "mae", "rmse", "p95_absolute_error", "max_absolute_error", "negative_prediction_count", "minimum_prediction", "bias_prediction_minus_actual")
         result["diagnostics"] = {k: fields(residual[k], summary_keys) for k in ("all", "zero_target", "nonzero_target") if k in residual}
         feature_rows = {}
         for name, value in (residual.get("features") or {}).items():
@@ -80,17 +80,24 @@ def _safe_development_diagnostics(item):
                 continue
             cases = []
             for case in rule.get("cases", [])[:50]:
-                copied = fields(case, ("name", "status", "expected", "error"))
+                copied = fields(case, ("name", "status", "expected", "error", "violation_magnitude", "input_unit", "output_unit"))
                 if isinstance(case, Mapping):
                     actual = case.get("actual")
                     copied["actual"] = [scalar(x) for x in actual[:40]] if isinstance(actual, list) else scalar(actual)
                     copied["input"] = scalar(case.get("input"))
+                    # Retain only bounded flat numeric input vectors, never arbitrary nested artifacts.
+                    if isinstance(case.get("inputs"), Mapping):
+                        copied["inputs"] = {str(k): [scalar(x) for x in v[:40]]
+                            for k, v in list(case["inputs"].items())[:20] if isinstance(v, list)
+                            and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)}
                 cases.append(copied)
             rules[key] = {**fields(rule, ("status", "reason")), "cases": cases}
         projected["rules"] = rules
         gate = boundary.get("hard_gate") or {}
         projected["hard_gate"] = {**fields(gate, ("status",)), **{k: [x for x in gate.get(k, []) if x in rules] for k in ("failed_rules", "unknown_rules")}}
         result["boundary_probe"] = projected
+    from thermoforge_research.diagnostics import boundary_issue_summary
+    result["boundary_summary"] = boundary_issue_summary(result.get("boundary_probe"))
     return result
 
 

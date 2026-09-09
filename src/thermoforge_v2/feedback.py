@@ -18,6 +18,8 @@ def _surface(value: Any) -> dict[str, Any]:
     for key in ("diagnostics", "boundary_probe", "undefined", "mape_valid_fraction"):
         if key in surface:
             result[key] = surface[key]
+    from thermoforge_research.diagnostics import boundary_issue_summary
+    result["boundary_summary"] = boundary_issue_summary(result.get("boundary_probe"))
     if not metrics:
         result["reason"] = "本次实验未提供该面可用指标；不能以其他评价面替代。"
     return result
