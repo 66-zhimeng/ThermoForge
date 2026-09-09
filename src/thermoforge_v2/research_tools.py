@@ -378,6 +378,10 @@ class ResearchTools(LiveDataTools):
                 "limit": {"type": "integer", "minimum": 1, "maximum": 50},
                 "cursor": _STRING, "fields": _STRINGS, "record_ids": _STRINGS,
                 "compact": {"type": "boolean"}, "offset": {"type": "integer", "minimum": 0}}, []),
+            ("research_history_search", "跨任务检索操作员明确授权给当前任务和轨迹的方案与失败快照；不授予源任务读取权限。", {
+                "query": _STRING, "kind": {"enum": ["ideas", "proposals", "jobs", "findings"]},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+                "offset": {"type": "integer", "minimum": 0}}, []),
             ("research_finding_create", "根据自己的实验登记发现、解释和局限，也记录失败原因。", {
                 "statement": _STRING, "interpretation": _STRING, "limitations": _STRING,
                 "job_ids": _STRINGS, "idea_ids": _STRINGS,
@@ -431,6 +435,10 @@ class ResearchTools(LiveDataTools):
         except Exception as exc:
             return {"ok": False, "tool": name, "error": str(exc)[:2000],
                     "summary": {"error": str(exc)[:2000]}}
+
+    def _history_search(self, query="", kind=None, limit=20, offset=0):
+        from thermoforge_v2.history_library import search_history
+        return search_history(self.store, self.run_id, self.track_id, query, kind, limit, offset)
 
     def _protocol(self) -> dict[str, Any]:
         p = self.protocol
