@@ -1691,6 +1691,7 @@ def _tf_experiment_run_with_snapshot(
     y_floor: float | None = None,
     timeout_seconds: float | None = None,
     device_snapshot: dict | None = None,
+    finalize_response: bool = True,
 ) -> dict[str, Any]:
     """执行已登记的实验（子进程隔离），返回结构化指标摘要。"""
     tool = "tf_experiment_run"
@@ -1715,7 +1716,7 @@ def _tf_experiment_run_with_snapshot(
             "level": "ERROR", "count": 1,
             "message": explain_error(report.get("error")),
         })
-    return _finish(ctx, make_envelope(
+    envelope = make_envelope(
         tool, ok=ok, id=experiment_id,
         status=report["status"].upper(),
         inputs={"experiment_id": experiment_id,
@@ -1727,7 +1728,9 @@ def _tf_experiment_run_with_snapshot(
         },
         diagnostics=diagnostics,
         artifacts=_experiment_artifacts(ctx, experiment_id),
-    ))
+    )
+    # Internal consumers need typed records, not presentation truncation markers.
+    return _finish(ctx, envelope) if finalize_response else envelope
 
 
 def _fitted_parameters(exp_dir: Path) -> dict[str, Any] | None:

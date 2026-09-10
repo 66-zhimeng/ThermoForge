@@ -772,7 +772,8 @@ class ResearchTools(LiveDataTools):
                         raise ValueError("experiment_timeout_seconds 必须为有限正数")
                     env = tf_experiment_run(self.ctx, exp_id, purge_seconds=p["purge_seconds"],
                                             embargo_seconds=p["embargo_seconds"], y_floor=p["y_floor"],
-                                            timeout_seconds=timeout, device_snapshot=p.get("device_snapshot"))
+                                            timeout_seconds=timeout, device_snapshot=p.get("device_snapshot"),
+                                            finalize_response=False)
                 surface = (env.get("summary", {}).get("surfaces") or {}).get("validate") or {}
                 feedback = {"experiment_id": exp_id, "protocol_fingerprint": p["fingerprint"],
                             "feedback_surface": "validate", "metrics": numeric_metrics(surface.get("metrics")),
