@@ -108,7 +108,7 @@ class CampaignManager:
         self.closed = False
 
     def create(self, base_run_id, name, max_rounds=3, total_tokens=10000000,
-               round_tokens=3000000, keep=3, idempotency_key=None):
+               round_tokens=3000000, keep=3, idempotency_key=None, unlimited_tokens=False):
         if not isinstance(name,str) or not name.strip() or len(name)>200:
             raise ValueError('请输入计划名称')
         for value, lo, hi in [(max_rounds,1,20),(total_tokens,100000,100000000),(round_tokens,100000,100000000),(keep,2,3)]:
@@ -116,11 +116,12 @@ class CampaignManager:
                 raise ValueError('轮数、预算或保留数量超出范围')
         if round_tokens > total_tokens:
             raise ValueError('每轮预算不能超过总预算')
+        if type(unlimited_tokens) is not bool: raise ValueError('unlimited_tokens必须是布尔值')
         base = self.service.store.get_run(base_run_id)
         if base['config'].get('round_campaign_id'):
             raise ValueError('请选择普通研究作为计划模板')
         request = dict(base_run_id=base_run_id,name=name.strip(),max_rounds=max_rounds,total_tokens=total_tokens,
-                       round_tokens=round_tokens,keep=keep,base_config=base['config'],
+                       round_tokens=round_tokens,keep=keep,unlimited_tokens=unlimited_tokens,base_config=base['config'],
                        protocol_fingerprint=base['protocol']['fingerprint'])
         with self.lock:
             doc = self.store.create(request,idempotency_key)
@@ -207,19 +208,22 @@ class CampaignManager:
             if len({r['track_id'] for r in r['archive']['reviews']})!=5 or not r['archive']['selected_jobs']:
                 d['status']='needs_input';d['error']='本轮缺少五个视角评审或有效模型；已留档，不自动编造评审或派生。';self.store.save(d);return
         remaining=cfg['total_tokens']-d['tokens_used']
-        if remaining<100000:
+        if remaining<100000 and not cfg.get('unlimited_tokens'):
             d['status']='budget_exhausted';self.store.save(d);return
         index=len(d['rounds'])+1
         config=copy.deepcopy(cfg['base_config'])
-        budget=min(cfg['round_tokens'],remaining)
+        budget=cfg['round_tokens'] if cfg.get('unlimited_tokens') else min(cfg['round_tokens'],remaining)
         config.update(candidates=5,max_experiments=25,max_experiments_per_track=5,repair_experiments_per_track=0,
-                      token_budget=budget,token_budget_main=budget//6,token_budget_per_track=budget//6,
+                      token_budget_unlimited=cfg.get("unlimited_tokens",False),
+                      token_budget=budget,token_budget_main=None if cfg.get("unlimited_tokens") else budget//6,token_budget_per_track=None if cfg.get("unlimited_tokens") else budget//6,
                       max_turns=40,strategy='independent',research_mode='autonomous',baseline_model=None,
                       round_campaign_id=d['id'])
         config['guidance'] += (f'\n以下轮次安排替代模板中旧的次数与预算安排。分轮演化计划第{index}轮：5个方向各最多5次实际实验（失败计入），每次依据反馈修订。'
             '先调用research_round_context获取上一轮保留模型、源码与评审；无父模型时建立首个基线。'
             '不要只汇报最后模型，要保留本轮最优、最后、失败路线与诊断；如有证据表明无法继续可提前停止，明确原因。'
             '未知边界不算通过，最终留出不参与轮次筛选。为一轮交叉评审预留至少一次调用，评审时禁止新增实验。')
+        if cfg.get('unlimited_tokens'):
+            config['guidance'] += '\n本计划不设token预算上限；模板中的token额度失效，仍保留实验次数、轮数、停滞与边界约束。'
         prepared=self.service.prepare(config)
         if not prepared.get('ready'): raise ValueError(str(prepared.get('errors')))
         if prepared['protocol']['fingerprint']!=cfg['protocol_fingerprint']:

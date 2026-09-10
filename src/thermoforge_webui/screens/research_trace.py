@@ -58,7 +58,7 @@ def render_budget(snapshot):
     st.caption("缓存输入包含在输入 token 中，不重复相加；单轨迹和全局均为软上限。")
     a, b = st.columns(2)
     a.metric("实际累计 token", f"{trace['tokens_used']:,}" if trace["tokens_used"] is not None else "未记录")
-    b.metric("全局 token 上限", f"{trace['token_budget']:,}" if trace["token_budget"] is not None else "未记录")
+    b.metric("全局 token 上限", f"{trace['token_budget']:,}" if trace["token_budget"] is not None else ("不限制" if trace.get("token_budget_unlimited") else "未记录"))
     if trace["tracks"]:
         labels = {"track_id": "轨迹", "status": "状态", "budget": "轨迹预算",
                   "inputTokens": "输入 token", "cachedInputTokens": "其中缓存输入",

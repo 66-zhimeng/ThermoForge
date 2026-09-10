@@ -137,6 +137,8 @@ class RunStore(AutonomyMixin):
                     variants.append({k:v for k,v in normalized.items() if k != 'round_campaign_id'})
                 if normalized.get('repair_experiments_per_track', 2) == 2:
                     variants += [{k: v for k, v in item.items() if k != 'repair_experiments_per_track'} for item in list(variants)]
+                if not normalized.get("token_budget_unlimited"):
+                    variants += [{k: v for k, v in item.items() if k != "token_budget_unlimited"} for item in list(variants)]
                 if normalized.get("token_budget_main") is None:
                     variants += [{k: v for k, v in item.items() if k != "token_budget_main"} for item in list(variants)]
                 if allow_pre_objective:

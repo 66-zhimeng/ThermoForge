@@ -50,6 +50,7 @@ class RunConfig(BaseModel):
     max_experiments_per_track: int = Field(default=4, ge=1, le=1000)
     repair_experiments_per_track: int = Field(default=2, ge=0, le=10)
     max_turns: int = Field(default=8, ge=1, le=200)
+    token_budget_unlimited: bool = False
     token_budget: int = Field(default=1000000, ge=1000)
     token_budget_per_track: int | None = Field(default=None, ge=1000)
     token_budget_main: int | None = Field(default=None, ge=1000)

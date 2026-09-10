@@ -93,7 +93,7 @@ def _compact_envelope(name, result, path):
     summary = {
         **_pick(run, ("run_id", "status", "version", "updated_at", "error")),
         "title": _clip(data.get("title")), "summary": _bounded(counts),
-        "budget": _pick(config, ("token_budget", "max_experiments", "max_experiments_per_track", "max_turns")),
+        "budget": _pick(config, ("token_budget_unlimited", "token_budget", "max_experiments", "max_experiments_per_track", "max_turns")),
         "progress": _pick(run, ("tokens_used", "experiments_reserved", "experiments_settled")),
         "usage_totals": _bounded((data.get("usage") or {}).get("totals")) if isinstance(data.get("usage"), dict) else None,
         "comparison": {"note": _clip(comparison.get("note"), 640),

@@ -2,6 +2,7 @@
 
 def track_limit(run, track):
     config = run['config']
+    if config.get('token_budget_unlimited'): return None
     if track.get('track_id') == 'main' and config.get('token_budget_main') is not None:
         return config['token_budget_main']
     return config.get('token_budget_per_track')

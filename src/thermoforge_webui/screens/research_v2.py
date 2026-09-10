@@ -284,8 +284,9 @@ def _monitor(client, run_id: str) -> None:
     st.write(f"请求配置：{config.get('model', '未记录')} / {config.get('reasoning_effort', '未记录')}")
     st.write(f"实际生效：{backend.get('model', '等待后台确认')} / {backend.get('reasoning_effort', '等待后台确认')}")
     limit = config.get("token_budget_per_track")
-    st.caption(f"累计用量 {run.get('tokens_used', 0):,} / 全局 {config.get('token_budget', 0):,} token；"
-               + (f"每条轨迹上限 {limit:,} token。" if limit else "此历史运行未设独立轨迹额度。"))
+    budget_label="不限制" if config.get("token_budget_unlimited") else format(config.get("token_budget",0),",")
+    st.caption(f"累计用量 {run.get('tokens_used', 0):,} / 全局 {budget_label} token；"
+               + (f"每条轨迹上限 {limit:,} token。" if limit else "未设独立轨迹额度。"))
     contract = run.get("objective_contract")
     if isinstance(contract, dict):
         with st.expander("已冻结的研究目标"):

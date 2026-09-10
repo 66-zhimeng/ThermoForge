@@ -65,7 +65,7 @@ def build_trace(snapshot, events=None, events_complete=False):
                for kind in ("sources", "ideas", "proposals", "findings", "decisions", "stops")}
     closure = run.get("research_closure") or {}
     trace = {"run_id": run.get("run_id"), "status": run.get("status"),
-             "token_budget": config.get("token_budget"), "tokens_used": run.get("tokens_used"),
+             "token_budget_unlimited": config.get("token_budget_unlimited",False), "token_budget": None if config.get("token_budget_unlimited") else config.get("token_budget"), "tokens_used": run.get("tokens_used"),
              "tracks": tracks, "budget_closure": {k: closure.get(k) for k in (
                  "reason", "triggered_at", "tokens_used", "tokens_remaining", "reserve_tokens", "estimation_method")},
              "events_complete": events_complete,

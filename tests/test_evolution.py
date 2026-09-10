@@ -149,3 +149,25 @@ def test_round_ledger_ui_create_and_show_evidence(service):
     next(b for b in app.button if b.label=='启动分轮研发').click().run()
     assert not app.exception and created[0]['max_rounds']==3
     assert created[0]['total_tokens']==10000000
+
+
+def test_unlimited_campaign_ignores_token_caps_but_preserves_experiment_limits(service):
+    from thermoforge_v2.track_budget import track_budget, track_limit
+    doc=create(service,total_tokens=100000,round_tokens=100000,unlimited_tokens=True)
+    service.campaigns.tick();doc=service.campaigns.store.get(doc['id'])
+    complete_round(service,doc)
+    rid=doc['rounds'][0]['run_id']
+    service.store.update_run(rid,{'tokens_used':20000000})
+    run=service.store.get_run(rid)
+    track=service.store.get_track(rid,'candidate-1')
+    track['usage']={'total':{'totalTokens':20000000}}
+    assert track_limit(run,track) is None
+    assert not track_budget(run,track)['track_closing_for_tokens']
+    with service.store._db() as db:
+        reserve=service.store._report_reserve(db,run,[track])
+    assert reserve['tokens_remaining'] is None and not reserve['closing_for_tokens']
+    service.campaigns.tick();doc=service.campaigns.store.get(doc['id'])
+    assert len(doc['rounds'])==2 and doc['tokens_used']==20000000
+    run=service.store.get_run(doc['rounds'][1]['run_id'])
+    assert run['config']['token_budget_unlimited']
+    assert run['config']['max_experiments']==25

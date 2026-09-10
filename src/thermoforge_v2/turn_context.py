@@ -243,7 +243,7 @@ def build_turn_context(store, rid, tid, *, limit=16):
                             config['max_experiments'] - run['experiments_reserved'])
                         if repair_available(run, own_jobs) else 0)
     envelope = {"protocol": hint, "objective_contract": run.get("objective_contract"), "research_stage": state["stage"],
-        "budget": {**track_budget(run, track), "token_budget_per_track": config.get("token_budget_per_track"), "tokens_remaining": max(0, config["token_budget"] - run["tokens_used"]),
+        "budget": {**track_budget(run, track), "token_budget_per_track": config.get("token_budget_per_track"), "token_budget_unlimited": config.get("token_budget_unlimited", False), "tokens_remaining": None if config.get("token_budget_unlimited") else max(0, config["token_budget"] - run["tokens_used"]),
                    "turns_remaining": max(0, config["max_turns"] - track["turns"]),
                    "repair_experiments_remaining": repair_remaining,
                    "repair_condition": "Only refine a different model linked to latest measured failure and finding; global/token/closure guards still apply.",

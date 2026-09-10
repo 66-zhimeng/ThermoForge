@@ -341,7 +341,7 @@ class ResearchEngine:
         run, track = self.store.get_run(rid), self.store.get_track(rid, tid)
         return (not self._closing and run["status"] == "running"
                 and track["turns"] < run["config"]["max_turns"]
-                and run["tokens_used"] < run["config"]["token_budget"]
+                and (run["config"].get("token_budget_unlimited") or run["tokens_used"] < run["config"]["token_budget"])
                 and self._track_budget_left(run, track))
 
     def _track_budget_left(self, run, track):
@@ -551,7 +551,7 @@ class ResearchEngine:
             await asyncio.sleep(0.5)
             run = self.store.get_run(rid)
             global_stop = (run["status"] in {"pausing", "cancelling"}
-                           or run["tokens_used"] >= run["config"]["token_budget"])
+                           or (not run["config"].get("token_budget_unlimited") and run["tokens_used"] >= run["config"]["token_budget"]))
             for (r, tid), backend in list(self.sessions.items()):
                 if r != rid:
                     continue

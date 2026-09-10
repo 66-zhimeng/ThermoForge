@@ -30,6 +30,11 @@ def _records(db, run_id, kind, track_id=None):
 class AutonomyMixin:
     def _report_reserve(self, db, run, tracks):
         """Estimate remaining report calls; usage.last is a measurement, not a cost guarantee."""
+        if run["config"].get("token_budget_unlimited"):
+            if (run.get("research_closure") or {}).get("reason") == "token_report_reserve":
+                run.pop("research_closure", None)
+                self._write_run(db, run)
+            return {"closing_for_tokens": False, "report_token_reserve": 0, "tokens_remaining": None}
         budget = int(run["config"]["token_budget"])
         used = max(0, int(run.get("tokens_used") or 0))
         remaining = max(0, budget - used)
@@ -123,7 +128,7 @@ class AutonomyMixin:
         if run["config"].get("research_mode", "acceptance") != "autonomous":
             return {"enabled": False, "stage": "acceptance", "proposal_barrier_open": True,
                     "sharing_ready": False, "closing_for_tokens": False, "report_token_reserve": 0,
-                    "tokens_remaining": max(0, int(run["config"]["token_budget"]) - int(run.get("tokens_used") or 0))}
+                    "tokens_remaining": None if run["config"].get("token_budget_unlimited") else max(0, int(run["config"]["token_budget"]) - int(run.get("tokens_used") or 0))}
         rid = run["run_id"]
         tracks = [json.loads(r[0]) for r in db.execute("SELECT data FROM tracks WHERE run_id=?", (rid,))]
         expected = ([f"candidate-{i}" for i in range(1, run["config"]["candidates"] + 1)]

@@ -76,7 +76,7 @@ def append_trace(document, trace):
     section = Section(title='研发过程与预算', key_values={
         '运行': str(trace.get('run_id') or '—'),
         '已用 token': str(trace['tokens_used']) if trace.get('tokens_used') is not None else '未记录',
-        '总预算': str(trace['token_budget']) if trace.get('token_budget') is not None else '未记录',
+        '总预算': str(trace['token_budget']) if trace.get('token_budget') is not None else ('不限制' if trace.get('token_budget_unlimited') else '未记录'),
         '工具事件完整': '是' if trace.get('events_complete') else '否'},
         paragraphs=['以下为已保存的工具、来源、方案和决策证据，不是内部思维链。'])
     if trace.get('tracks'):

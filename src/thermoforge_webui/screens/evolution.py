@@ -14,6 +14,7 @@ def render_evolution(client, runs):
         with st.form('evolution_create'):
             base=st.selectbox('继承目标、数据与评价协议',list(choices),format_func=choices.get)
             name=st.text_input('计划名称','设备模型分轮演化')
+            unlimited=st.checkbox('不限制 token 预算（仍记录用量）',value=False)
             cols=st.columns(3)
             rounds=cols[0].number_input('最多轮数',1,20,3)
             total=cols[1].number_input('整个计划 token 上限',100000,100000000,10000000,100000)
@@ -23,7 +24,7 @@ def render_evolution(client, runs):
         if start:
             try:
                 result=client.campaign_create(base_run_id=base,name=name,max_rounds=int(rounds),
-                    total_tokens=int(total),round_tokens=int(per_round),keep=keep,idempotency_key=uuid4().hex)
+                    total_tokens=int(total),round_tokens=int(per_round),keep=keep,unlimited_tokens=unlimited,idempotency_key=uuid4().hex)
                 st.session_state['campaign_selected']=result['id'];st.success('研发计划已启动');st.rerun()
             except Exception as exc: st.error(str(exc))
     if st.button('刷新轮次记录'): st.rerun()
@@ -36,7 +37,8 @@ def render_evolution(client, runs):
     doc=client.campaign_get(identity)
     labels={'running':'进行中','paused':'已暂停','needs_input':'需要处理','completed':'已结束',
             'cancelled':'已取消','budget_exhausted':'预算耗尽'}
-    st.write(f"状态：{labels.get(doc['status'],doc['status'])} · 累计用量：{doc['tokens_used']:,} / {doc['request']['total_tokens']:,} token")
+    budget_label='不限制' if doc['request'].get('unlimited_tokens') else format(doc['request']['total_tokens'],',')
+    st.write(f"状态：{labels.get(doc['status'],doc['status'])} · 累计用量：{doc['tokens_used']:,} / {budget_label} token")
     if doc.get('error'): st.warning(doc['error'])
     if doc.get('stop_reason'): st.info(doc['stop_reason'])
     columns=st.columns(3)
