@@ -100,13 +100,19 @@ class ResearchService:
         self.thread = threading.Thread(target=self.loop.run_forever, name="v2-scheduler", daemon=True)
         self._prepare_lock = threading.Lock()
         self._report_lock = threading.Lock()
+        from .evolution import CampaignManager
+        self.campaigns = CampaignManager(self)
 
     def start(self):
         self.store.clear_leases()
         self.thread.start()
         asyncio.run_coroutine_threadsafe(self.engine.recover(), self.loop).result(60)
+        self._campaign_future = asyncio.run_coroutine_threadsafe(self.campaigns.watch(), self.loop)
 
     def close(self):
+        self.campaigns.closed = True
+        if hasattr(self,'_campaign_future'):
+            self._campaign_future.cancel()
         if self.thread.is_alive():
             asyncio.run_coroutine_threadsafe(self.engine.close(), self.loop).result()
             self.loop.call_soon_threadsafe(self.loop.stop)
@@ -245,6 +251,10 @@ class ResearchService:
         if method == "health":
             return {"service": "thermoforge-v2", "pid": os.getpid(), "version": "2.0.0",
                     "roots": {"research": str(self.ctx.research_root), "vault": str(self.ctx.vault_root), "models": str(self.ctx.models_root)}}
+        if method == 'campaign_create': return self.campaigns.create(**params)
+        if method == 'campaign_list': return self.campaigns.store.list()
+        if method == 'campaign_get': return self.campaigns.store.get(params['campaign_id'])
+        if method == 'campaign_control': return self.campaigns.control(**params)
         if method == "prepare":
             return self.prepare(**params)
         if method == "start":

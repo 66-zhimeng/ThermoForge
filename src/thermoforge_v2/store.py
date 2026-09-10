@@ -133,8 +133,10 @@ class RunStore(AutonomyMixin):
 
             def matches(normalized):
                 variants = [normalized]
+                if normalized.get('round_campaign_id') is None:
+                    variants.append({k:v for k,v in normalized.items() if k != 'round_campaign_id'})
                 if normalized.get('repair_experiments_per_track', 2) == 2:
-                    variants.append({k: v for k, v in normalized.items() if k != 'repair_experiments_per_track'})
+                    variants += [{k: v for k, v in item.items() if k != 'repair_experiments_per_track'} for item in list(variants)]
                 if normalized.get("token_budget_main") is None:
                     variants += [{k: v for k, v in item.items() if k != "token_budget_main"} for item in list(variants)]
                 if allow_pre_objective:
@@ -329,6 +331,8 @@ class RunStore(AutonomyMixin):
             run = self._get(db, "runs", "id", run_id)
             if run["status"] != "running":
                 raise V2Error("TFV2-STATE", "研究当前不接受新实验")
+            if run['config'].get('round_campaign_id') and (track_id=='main' or run.get('round_review_phase')):
+                raise V2Error('TFV2-PHASE','分轮主控仅协调；评审期间不能新增实验')
             if not db.execute("SELECT 1 FROM tracks WHERE run_id=? AND id=?", (run_id, track_id)).fetchone():
                 raise V2Error("TFV2-NOT-FOUND", track_id)
             proposal = None

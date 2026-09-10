@@ -9,6 +9,9 @@ from thermoforge_webui.screens import research_v2
 
 
 class FakeClient:
+    def campaign_list(self):
+        return []
+
     def __init__(self, *, available=True, with_run=True):
         self.available = available
         self.with_run = with_run

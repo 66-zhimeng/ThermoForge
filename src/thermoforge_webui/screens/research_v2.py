@@ -90,7 +90,10 @@ def research_v2_page() -> None:
         st.caption("检查服务启动状态、Codex 安装和认证后，重新打开或刷新此页。")
         return
 
-    prepare_tab, create, monitor = st.tabs(["准备目标与视图", "新建研究", "运行与报告"])
+    prepare_tab, create, evolution, monitor = st.tabs(["准备目标与视图", "新建研究", "分轮演化", "运行与报告"])
+    with evolution:
+        from .evolution import render_evolution
+        render_evolution(client, runs)
     with prepare_tab:
         from .research_admission import render_admission
         render_admission(client, preparation)
@@ -105,6 +108,10 @@ def research_v2_page() -> None:
         if not options:
             st.info("还没有 V2 研究运行。可从「新建研究」启动，或通过副驾驶启动后回到此处查看。")
             return
+        requested = st.query_params.get('run_id')
+        if requested in options and st.session_state.get('v2_link_consumed') != requested:
+            st.session_state[_RUN_KEY] = requested
+            st.session_state['v2_link_consumed'] = requested
         if st.session_state.get(_RUN_KEY) not in options:
             st.session_state[_RUN_KEY] = next(iter(options))
         run_id = st.selectbox("研究运行", list(options), format_func=options.get, key=_RUN_KEY)

@@ -43,6 +43,7 @@ class RunConfig(BaseModel):
     device_snapshot_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     view_id: str | None = Field(default=None, pattern=r"^VIEW-[0-9]{4,}$")
     candidates: int = Field(default=5, ge=0, le=16)
+    round_campaign_id: str | None = Field(default=None, pattern=r'^CAMPAIGN-[0-9a-f]{16}$')
     model: str | None = CODEX_MODEL
     reasoning_effort: str | None = CODEX_EFFORT
     max_experiments: int = Field(default=20, ge=1, le=10000)

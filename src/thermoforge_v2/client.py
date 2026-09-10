@@ -86,6 +86,18 @@ class V2Client:
     def prepare(self, config=None):
         return self._call("prepare", config=config)
 
+    def campaign_create(self, **params):
+        return self._call('campaign_create', **params)
+
+    def campaign_list(self):
+        return self._call('campaign_list')
+
+    def campaign_get(self, campaign_id):
+        return self._call('campaign_get', campaign_id=campaign_id)
+
+    def campaign_control(self, campaign_id, action):
+        return self._call('campaign_control', campaign_id=campaign_id, action=action)
+
     def list_runs(self):
         return self._call("list")
 

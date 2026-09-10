@@ -124,6 +124,9 @@ class ResearchEngine:
                 for record in self.store.records(rid, kind)}
 
     def _mediator(self, rid, tid, name, args):
+        if name in {'research_round_context','research_round_evidence','research_round_review'}:
+            from .evolution import peer_tool
+            return peer_tool(self,rid,tid,name,args)
         run = self.store.get_run(rid)
         if name == "research_messages":
             own = self.store.get_track(rid, tid)
@@ -204,6 +207,16 @@ class ResearchEngine:
         domain = self.tools_factory(self.store, self.ctx, rid, tid,
                                     experiment_semaphore=self.experiment_semaphore)
         extra = self._specs(track["role"])
+        if run['config'].get('round_campaign_id'):
+            extra += [spec('research_round_context','读取继承模型源码、父实验及上轮评审方向',{}),
+                      spec('research_round_evidence','评审阶段分页读取本轮全部实验；job_id读取单项诊断',{'offset':{'type':'integer','minimum':0},'job_id':{'type':'string'}}),
+                      spec('research_round_review','提交有证据的交叉评审；每轨迹一次',{
+                          'critique':{'type':'string'}, 'preferred_jobs':{'type':'array','items':{'type':'string'}},
+                          'evidence_ids':{'type':'array','items':{'type':'string'}},
+                          'directions':{'type':'array','items':{'type':'object','properties':{
+                              'parent_job_id':{'type':'string'},'hypothesis':{'type':'string'},'falsification':{'type':'string'}},
+                              'required':['parent_job_id','hypothesis','falsification']}}},
+                          ['critique','preferred_jobs','evidence_ids','directions'])]
         extra_names = {s["name"] for s in extra}
 
         async def handle(name, args):
@@ -217,6 +230,8 @@ class ResearchEngine:
                 if name in extra_names:
                     result = self._mediator(rid, tid, name, args)
                 else:
+                    if self.store.get_run(rid).get('round_review_phase'):
+                        return {'ok':False,'error':'交叉评审阶段仅允许轮次证据与评审工具，不接受研发修改'}
                     task = asyncio.create_task(asyncio.to_thread(domain.call, name, args))
                     self.pending_tools.add(task)
                     try:
@@ -624,6 +639,8 @@ class ResearchEngine:
                 children = [*candidates, monitor]
                 await asyncio.gather(*candidates)
                 await monitor
+                from .evolution import review_round
+                await review_round(self,rid)
                 if self._can_continue(rid, "main") and (rid, "main") in self.sessions:
                     self.store.update_run(rid, {"final_report_phase": True,
                         "final_report_epoch": uuid.uuid4().hex, "final_report_started_at": time.time()})
@@ -634,7 +651,9 @@ class ResearchEngine:
                                 "evidence_ids 必须覆盖当前全部已结算 jobs，可直接引用 job IDs 或覆盖它们的最新轨迹报告。"
                                 "旧阶段综合报告不等于结题报告；明确缺失实验、失败、预算限制与未参与搜索的最终留出，"
                                 "不宣称尚未验证的收益。若运行显示 research_closure，说明因token预留提前收尾；"
-                                "优先用已知证据，报告保持简洁，避免重复读取完整历史。")
+                                "优先用已知证据，报告保持简洁，避免重复读取完整历史。"
+                                + ("这是分轮计划，调用research_round_context读取五个视角的评审，综合分歧与下一轮假设，不把评论当作实测结论。"
+                                   if run['config'].get('round_campaign_id') else ""))
                     finally:
                         self.store.update_run(rid, {"final_report_phase": False})
                 if self._current_team_report(rid):
