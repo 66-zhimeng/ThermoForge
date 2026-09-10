@@ -1709,10 +1709,11 @@ def _tf_experiment_run_with_snapshot(
     ok = report["status"] == "completed"
     diagnostics = []
     if not ok:
+        from .error_feedback import explain_error
         diagnostics.append({
             "code": report.get("error_code") or "CHILD_ERROR",
             "level": "ERROR", "count": 1,
-            "message": str(report.get("error"))[:500],
+            "message": explain_error(report.get("error")),
         })
     return _finish(ctx, make_envelope(
         tool, ok=ok, id=experiment_id,

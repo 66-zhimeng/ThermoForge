@@ -31,11 +31,12 @@ MODEL_CATALOG_HINT = (
     + "/".join(DATA_ESTIMATORS)
     + "；category=physics 时 physics 只能是 "
     + "、".join(PHYSICS_MODELS)
-    + "（前两个需超参 rated_capacity_kw；后两个是系统辨识族，"
+    + "（前两个需超参 rated_capacity_kw，v2 还需 rated_power_kw；后两个是系统辨识族，"
     "用 hyperparameters.inputs 映射列名）"
     + "；category=hybrid 时必须同时给 physics 和 residual="
     + "/".join(HYBRID_RESIDUALS)
     + "。闭集之外的新函数形式走模型实验室：tf_lab_submit 提交代码，"
     "过结构校验即可以 category=lab + hyperparameters.lab 引用（无需审批）。"
     "当前不支持 mlp、neural_network、lightgbm 或纯 data xgboost。"
+    "可执行不代表适配当前任务；提交前读取研究协议中的兼容性原因、输入角色和冻结设备参数。"
 )

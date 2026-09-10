@@ -480,6 +480,8 @@ class ResearchTools(LiveDataTools):
 
     def _protocol(self) -> dict[str, Any]:
         p = self.protocol
+        from .model_admission import model_options, ROLES
+        available_physics, unavailable_physics = model_options(p, PHYSICS_MODELS)
         response = {"goal": p["goal_definition"], "view": p["view_definition"],
                 "device_snapshot": p.get("device_snapshot"), "device_constraints": p.get("device_constraints", []),
                 "physical_admission": p.get("physical_admission"),
@@ -491,7 +493,9 @@ class ResearchTools(LiveDataTools):
                 "boundary_retest_tool": "research_boundary_retests 读取本轨迹追加的开发复测；不会自动重训或覆盖原实验。",
                 "model_catalog": {
                     "data_estimators": list(DATA_ESTIMATORS),
-                    "physics_models": list(PHYSICS_MODELS),
+                    "physics_models": available_physics,
+                    "unavailable_physics": unavailable_physics,
+                    "physics_input_roles": ROLES,
                     "hybrid_residuals": list(HYBRID_RESIDUALS),
                     "note": MODEL_CATALOG_HINT.replace("tf_lab_submit", "research_lab_submit"),
                 },
@@ -651,7 +655,8 @@ class ResearchTools(LiveDataTools):
 
     def _model_request(self, model: Mapping[str, Any]) -> tuple[ModelSpec, dict[str, Any]]:
         p = self.protocol
-        spec = ModelSpec(**dict(model))
+        from .model_admission import resolve_model
+        spec = ModelSpec(**resolve_model(ModelSpec(**dict(model)).model_dump(mode='json'), p))
         if spec.category != "lab" and not p["goal_definition"]["model_types"].get(spec.category, False):
             raise ValueError("目标不允许该模型类别")
         lab_hash = None
