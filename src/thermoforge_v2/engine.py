@@ -330,7 +330,8 @@ class ResearchEngine:
                 and self._track_budget_left(run, track))
 
     def _track_budget_left(self, run, track):
-        limit = run["config"].get("token_budget_per_track")
+        from .track_budget import track_limit
+        limit = track_limit(run, track)
         return limit is None or self._tokens(track.get("usage")) < limit
 
     @staticmethod

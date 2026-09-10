@@ -5,6 +5,21 @@ from types import SimpleNamespace
 from thermoforge_v2.engine import ResearchEngine
 
 
+def test_main_budget_has_independent_ceiling_and_report_reserve():
+    from thermoforge_v2.track_budget import track_budget
+    run = {'config': {'token_budget_per_track': 500000, 'token_budget_main': 300000}}
+    main = {'track_id': 'main', 'usage': {'total': {'totalTokens': 300000}}}
+    candidate = {'track_id': 'candidate-1', 'usage': main['usage']}
+    engine = object.__new__(ResearchEngine)
+    assert not engine._track_budget_left(run, main)
+    assert engine._track_budget_left(run, candidate)
+    assert track_budget(run, main)['track_tokens_remaining'] == 0
+    assert track_budget(run, candidate)['track_tokens_remaining'] == 200000
+    assert track_budget(run, main)['track_report_reserve'] == 75000
+    run['config'].pop('token_budget_main')
+    assert engine._track_budget_left(run, main)
+
+
 def test_track_ceiling_interrupts_only_spent_track_after_tool_settlement():
     async def scenario():
         run = {"status": "running", "tokens_used": 1100000,
