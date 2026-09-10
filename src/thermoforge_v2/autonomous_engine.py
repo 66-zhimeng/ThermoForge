@@ -28,6 +28,8 @@ async def run_candidate(engine, rid, tid):
             return
         budget_left = (len(jobs) < run["config"]["max_experiments_per_track"]
                        and run["experiments_reserved"] < run["config"]["max_experiments"])
+        from .repair_budget import repair_available
+        budget_left = budget_left or repair_available(run, jobs)
         if not budget_left and report and jobs and run["status"] == "running":
             try:
                 store.request_research_stop(rid, tid, "已用完本轨迹或全局实验请求额度；根据已保存结果结题，不宣称达到未知目标。",
@@ -99,6 +101,12 @@ async def run_candidate(engine, rid, tid):
                       "出现停滞时分析无改善依据或转换假设，确实没有合理后续时先提交覆盖全部实验的报告，"
                       "再调用 research_stop 引用证据说明具体停止理由。只查看 validate，不寻找最终留出。")
         try:
+            prompt += ('\n先检查 diagnostics 的 worst_examples、negative_examples、input_ambiguity，以及边界失败用例的输入/期望/实际输出。'
+                       '相近入口输出差异只是控制缺失、噪声、时间错位或标签代理的线索，不能直接认定模型不可辨识。'
+                       '普通实验名额用完后，仅当最后一次实验有实测边界失败或负预测且全局预算仍有剩余，允许使用最多'
+                       f"{run['config'].get('repair_experiments_per_track', 2)}次修复名额。"
+                       '修复必须使用refine，关联最后一次失败边界实验和发现，提交不同模型，明确要修哪条规则/哪组输入。'
+                       '训练后对比相同失败条件与验证指标；仅误差下降不算修复，未知边界不得转为通过。')
             await engine._turn(rid, tid, prompt)
         except Exception as exc:
             latest = store.get_track(rid, tid)

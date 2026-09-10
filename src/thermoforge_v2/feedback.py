@@ -8,6 +8,32 @@ from typing import Any, Mapping
 from thermoforge_v2.evidence_projection import numeric_metrics
 
 
+def repair_comparison(parent, current):
+    """Compare executed cases with identical inputs, never unknown -> certified."""
+    import json
+    def cases(feedback):
+        result = {}
+        for surface in ('train', 'validate'):
+            probe = ((feedback.get('diagnostics') or {}).get(surface) or {}).get('boundary_probe') or {}
+            for rule, definition in (probe.get('rules') or {}).items():
+                for case in definition.get('cases', []):
+                    if not isinstance(case, Mapping):
+                        continue
+                    key = (surface, rule, case.get('name'), json.dumps(
+                        [case.get('inputs', case.get('input')), case.get('expected')], sort_keys=True))
+                    result[key] = case.get('status')
+        return result
+    before, after = cases(parent.get('result') or {}), cases(current)
+    failed = [key for key, status in before.items() if status == 'fail']
+    return {'parent_job_id': parent['id'], 'previous_failed_cases': len(failed),
+            'retested_failed_cases': sum(key in after for key in failed),
+            'resolved_cases': sum(after.get(key) == 'pass' for key in failed),
+            'still_failed_cases': sum(after.get(key) == 'fail' for key in failed),
+            'unverified_cases': sum(after.get(key) not in {'pass','fail'} for key in failed),
+            'regressions': sum(status == 'pass' and after.get(key) == 'fail' for key, status in before.items()),
+            'note': 'Only identical-input/expectation development cases compared; unknown or missing is not a fix; no certification.'}
+
+
 def _surface(value: Any) -> dict[str, Any]:
     surface = value if isinstance(value, Mapping) else {}
     metrics = numeric_metrics(surface.get("metrics"))

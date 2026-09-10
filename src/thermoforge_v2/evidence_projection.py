@@ -70,6 +70,22 @@ def _safe_development_diagnostics(item):
             feature_rows[str(name)] = {**fields(value, ("min", "max", "unique")),
                 "residual_bins": [fields(row, ("lower", "upper", *summary_keys)) for row in value.get("residual_bins", [])[:10]]}
         result["diagnostics"]["features"] = feature_rows
+        def inputs(value):
+            return {k: scalar(v) for k, v in value.items() if k in feature_rows} if isinstance(value, Mapping) else {}
+        for key in ('worst_examples', 'negative_examples'):
+            result['diagnostics'][key] = [{**fields(row, ('row','actual','prediction','error')),
+                                          'inputs': inputs(row.get('inputs'))}
+                                         for row in residual.get(key, [])[:8] if isinstance(row, Mapping)]
+        ambiguity = residual.get('input_ambiguity')
+        if isinstance(ambiguity, Mapping):
+            audit = fields(ambiguity, ('status','reason','sampled_rows','excluded_nonfinite_rows',
+                                      'near_pair_count','distance_threshold','scope','interpretation'))
+            audit['examples'] = [{**fields(row, ('normalized_distance','target_gap')),
+                                  'rows': [scalar(x) for x in row.get('rows', [])[:2]],
+                                  'targets': [scalar(x) for x in row.get('targets', [])[:2]],
+                                  'inputs': [inputs(x) for x in row.get('inputs', [])[:2]]}
+                                 for row in ambiguity.get('examples', [])[:8] if isinstance(row, Mapping)]
+            result['diagnostics']['input_ambiguity'] = audit
     boundary = item.get("boundary_probe")
     if isinstance(boundary, Mapping):
         projected = fields(boundary, ("status", "suite", "certified", "component_type", "reason", "limitations", "model_code_sha256", "artifact_kind", "site_fit_verified"))
@@ -153,6 +169,12 @@ def safe_feedback(value: Any) -> dict[str, Any]:
         result["metrics"] = numeric_metrics(value.get("metrics"))
         if "diagnostics" in value:
             result["diagnostics"] = _diagnostics(value["diagnostics"])
+        repair = value.get('repair_comparison')
+        if isinstance(repair, Mapping):
+            result['repair_comparison'] = {k: repair[k] for k in (
+                'parent_job_id','previous_failed_cases','retested_failed_cases','resolved_cases',
+                'still_failed_cases','unverified_cases','regressions','note')
+                if isinstance(repair.get(k), (str,int))}
         evidence = value.get("constraint_evidence")
         if isinstance(evidence, Mapping):
             verified = {}

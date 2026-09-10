@@ -3,6 +3,42 @@ import numpy as np
 import copy
 
 
+def input_ambiguity(frame, y, features, max_rows=512):
+    """Bounded same-device neighbour audit; evidence, not identifiability proof."""
+    x = frame[list(features)].to_numpy(dtype=float)
+    target = np.asarray(y, dtype=float)
+    finite = np.isfinite(x).all(axis=1) & np.isfinite(target)
+    indices = np.flatnonzero(finite)
+    if len(indices) < 2 or not features:
+        return {'status': 'unavailable', 'reason': 'insufficient finite input rows'}
+    indices = indices[np.unique(np.linspace(0, len(indices)-1, min(max_rows, len(indices)), dtype=int))]
+    scale = np.ptp(x[finite], axis=0)
+    scale[scale == 0] = 1.0  # constant dimensions have zero pairwise distance
+    z = x[indices] / scale
+    distances = np.max(np.abs(z[:, None, :] - z[None, :, :]), axis=2)
+    np.fill_diagonal(distances, np.inf)
+    if 'object_id' in frame:
+        identities = frame['object_id'].to_numpy()[indices]
+        distances[identities[:, None] != identities[None, :]] = np.inf
+    pairs = set()
+    for i in range(len(indices)):
+        j = int(np.argmin(distances[i]))
+        if distances[i, j] <= .02:
+            pairs.add(tuple(sorted((i, j))))
+    ranked = sorted(pairs, key=lambda p: abs(target[indices[p[0]]] - target[indices[p[1]]]), reverse=True)
+    examples = []
+    for i, j in ranked[:8]:
+        a, b = int(indices[i]), int(indices[j])
+        examples.append({'rows': [a, b], 'normalized_distance': float(distances[i, j]),
+                         'inputs': [dict(zip(features, x[k].tolist())) for k in (a, b)],
+                         'targets': [float(target[a]), float(target[b])],
+                         'target_gap': float(abs(target[a]-target[b]))})
+    return {'status': 'available', 'sampled_rows': len(indices), 'excluded_nonfinite_rows': int((~finite).sum()),
+            'near_pair_count': len(pairs), 'distance_threshold': .02, 'examples': examples,
+            'scope': 'same device, same development surface; deterministic sample <=512; range-normalized Linf distance',
+            'interpretation': 'Large target gaps can reflect omitted controls, noise, alignment or label proxies; neither prove nor disprove identifiability. Threshold is exploratory, not sensor tolerance.'}
+
+
 def residual_diagnostics(frame, y, prediction, features):
     error = np.asarray(prediction) - np.asarray(y)
     def summary(mask):
@@ -30,6 +66,14 @@ def residual_diagnostics(frame, y, prediction, features):
             bins.append({"lower": float(edges[i]), "upper": float(edges[i+1]), **summary(mask)})
         result["features"][name] = {"min": float(values.min()), "max": float(values.max()),
                                      "unique": int(len(np.unique(values))), "residual_bins": bins}
+    def examples(indices):
+        return [{'row': int(i), 'inputs': {f: float(frame.iloc[i][f]) for f in features},
+                 'actual': float(np.asarray(y)[i]), 'prediction': float(np.asarray(prediction)[i]),
+                 'error': float(error[i])} for i in indices]
+    result['worst_examples'] = examples(np.argsort(-np.abs(error), kind='stable')[:8])
+    negative = np.flatnonzero(np.asarray(prediction) < 0)
+    result['negative_examples'] = examples(negative[np.argsort(np.asarray(prediction)[negative], kind='stable')[:8]])
+    result['input_ambiguity'] = input_ambiguity(frame, y, features)
     return result
 
 

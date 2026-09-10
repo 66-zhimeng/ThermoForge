@@ -785,6 +785,11 @@ class ResearchTools(LiveDataTools):
                     lab = self.ctx.lab_store.get(name, version)
                     feedback["model"].update(lab_ref=spec.hyperparameters["lab"], content_hash=lab["content_hash"])
                 success = bool(env["ok"])
+                if success and idea.get('parent_job_ids'):
+                    from .feedback import repair_comparison
+                    parents = [row for row in self._records('jobs') if row['id'] in idea['parent_job_ids']]
+                    if parents:
+                        feedback['repair_comparison'] = repair_comparison(parents[-1], feedback)
                 if not success:
                     feedback.update(failure_category="implementation", error_code=env.get("summary", {}).get("error_code"),
                                     error="; ".join(d.get("message", "") for d in env.get("diagnostics", []))[:1500])

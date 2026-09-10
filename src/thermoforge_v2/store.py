@@ -133,8 +133,10 @@ class RunStore(AutonomyMixin):
 
             def matches(normalized):
                 variants = [normalized]
+                if normalized.get('repair_experiments_per_track', 2) == 2:
+                    variants.append({k: v for k, v in normalized.items() if k != 'repair_experiments_per_track'})
                 if normalized.get("token_budget_main") is None:
-                    variants.append({k: v for k, v in normalized.items() if k != "token_budget_main"})
+                    variants += [{k: v for k, v in item.items() if k != "token_budget_main"} for item in list(variants)]
                 if allow_pre_objective:
                     variants += [{k: v for k, v in item.items() if k not in OBJECTIVE_CONFIG_DEFAULTS}
                                  for item in list(variants)]
@@ -357,10 +359,17 @@ class RunStore(AutonomyMixin):
                     raise V2Error("TFV2-PHASE", "本回合已执行实验；保存发现并结束回合，软件随后推进下一实验")
             count = db.execute("SELECT COUNT(*) FROM records WHERE run_id=? AND kind='jobs' AND track_id=?",
                                (run_id, track_id)).fetchone()[0]
+            repair_slot = False
+            if count >= run['config']['max_experiments_per_track']:
+                from .repair_budget import qualifies_for_repair
+                own_jobs = [json.loads(row[0]) for row in db.execute(
+                    "SELECT data FROM records WHERE run_id=? AND kind='jobs' AND track_id=? ORDER BY rowid", (run_id, track_id))]
+                repair_slot = qualifies_for_repair(run, own_jobs, proposal)
             if (run["experiments_reserved"] >= run["config"]["max_experiments"]
-                    or count >= run["config"]["max_experiments_per_track"]):
+                    or (count >= run["config"]["max_experiments_per_track"] and not repair_slot)):
                 raise V2Error("TFV2-BUDGET", "实验预算已用完（失败与已预留作业也计入）")
             doc = {"id": identifier("JOB"), "run_id": run_id, "track_id": track_id,
+                   "repair_slot": repair_slot,
                    "idea_id": idea_id, "request": request, "status": "reserved",
                    "created_at": now(), "result": None,
                    "protocol_fingerprint": run["protocol"]["fingerprint"]}

@@ -237,9 +237,16 @@ def build_turn_context(store, rid, tid, *, limit=16):
                     note="这是协议摘要；实现模型前按需 research_protocol 获取完整接口。")
     from .track_budget import track_budget
     config, own_jobs = run["config"], store.records(rid, "jobs", tid)
+    from .repair_budget import repair_available
+    repair_remaining = (min(config.get('repair_experiments_per_track', 2),
+                            config['max_experiments_per_track'] + config.get('repair_experiments_per_track', 2) - len(own_jobs),
+                            config['max_experiments'] - run['experiments_reserved'])
+                        if repair_available(run, own_jobs) else 0)
     envelope = {"protocol": hint, "objective_contract": run.get("objective_contract"), "research_stage": state["stage"],
         "budget": {**track_budget(run, track), "token_budget_per_track": config.get("token_budget_per_track"), "tokens_remaining": max(0, config["token_budget"] - run["tokens_used"]),
                    "turns_remaining": max(0, config["max_turns"] - track["turns"]),
+                   "repair_experiments_remaining": repair_remaining,
+                   "repair_condition": "Only refine a different model linked to latest measured failure and finding; global/token/closure guards still apply.",
                    "experiments_remaining": max(0, min(config["max_experiments"] - run["experiments_reserved"],
                                                        config["max_experiments_per_track"] - len(own_jobs))),
                    "closure": run.get("research_closure")},
