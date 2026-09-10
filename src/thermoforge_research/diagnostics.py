@@ -99,6 +99,9 @@ def run_device_boundaries(model, train_frame, features, target, *, component_typ
     if component_type in {'chiller', 'chiller_component'} and isinstance(model, ChillerComponent):
         from thermoforge_research.chiller_boundary import run_chiller_boundaries
         return run_chiller_boundaries(model)
+    if component_type == 'chiller_api':
+        from .chiller_regression_boundary import run_scalar_chiller
+        return run_scalar_chiller(model, train_frame, features, target)
     if component_type in {'cooling_tower_fan', 'fan'}:
         return _fan_rules(model, train_frame, features, target)
     if component_type in {'plate_exchanger', 'heat_exchanger', 'hx'} and isinstance(model, PlateExchanger):
@@ -215,9 +218,10 @@ def boundary_issue_summary(probe):
                        "violation_magnitude": case.get("violation_magnitude"),
                        "next_check": next_check})
     shape = None
+    response_shapes = {}
     for _, case in rows:
         values = case.get('actual')
-        if case.get('name') == 'in_domain_response_curve' and isinstance(values, list) and len(values) > 1:
+        if (case.get('name') == 'in_domain_response_curve' or str(case.get('name', '')).startswith('response_')) and isinstance(values, list) and len(values) > 1:
             if all(isinstance(v, (int, float)) and np.isfinite(v) for v in values):
                 delta = np.diff(values)
                 shape = {'sample_count': len(values), 'increasing_segments': int((delta > 0).sum()),
@@ -225,9 +229,11 @@ def boundary_issue_summary(probe):
                          'minimum_kw': min(values), 'maximum_kw': max(values),
                          'maximum_adjacent_change_kw': float(np.abs(delta).max()),
                          'scope': 'sampled development response only; no global monotonicity requirement'}
+                response_shapes[case['name']] = shape
     failed_rules = [key for key, rule in rules.items() if rule.get("status") == "fail"]
     return {"status": "fail" if failures or failed_rules else "unknown", "case_count": len(rows),
             "response_shape": shape,
+            "response_shapes": response_shapes,
             "failed_rules": failed_rules,
             "failed_case_count": len(failures),
             "passed_case_count": sum(c.get("status") == "pass" for _, c in rows),

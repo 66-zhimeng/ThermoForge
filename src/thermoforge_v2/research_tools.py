@@ -482,6 +482,7 @@ class ResearchTools(LiveDataTools):
         p = self.protocol
         response = {"goal": p["goal_definition"], "view": p["view_definition"],
                 "device_snapshot": p.get("device_snapshot"), "device_constraints": p.get("device_constraints", []),
+                "physical_admission": p.get("physical_admission"),
                 "validation": p["validation"], "metrics": p["metrics"],
                 "fingerprint": p["fingerprint"], "feedback_surface": "validate",
                 "random_seed": p["runtime"]["random_seed"],

@@ -27,6 +27,10 @@ def guard_observed_development_dates(goal, timestamps, test_indices, holdout_obj
 
 def assess_physical_admission(ctx, goal, view, variables, *, catalog_override=None):
     goal = goal.model_dump(mode="json") if hasattr(goal, "model_dump") else goal
+    if goal.get('purpose') == 'exploratory_chiller_research' and catalog_override is None:
+        exploratory_result = _site_estimate_admission(ctx, goal, view, variables)
+        if exploratory_result is not None:
+            return exploratory_result
     thermal = any(x in goal.get("object_model", "") for x in ("chiller", "heat_exchanger", "cooling_tower")) and "fan" not in goal.get("object_model", "")
     declared_control = any(str(x).rsplit('.', 1)[-1] in {'set_t_target', 't_chw_set'}
                            for x in goal.get('candidate_inputs', []))
@@ -93,6 +97,79 @@ def assess_physical_admission(ctx, goal, view, variables, *, catalog_override=No
             "catalog_snapshot": catalog,
             "catalog_sha256": hashlib.sha256(json.dumps(catalog, sort_keys=True).encode()).hexdigest() if catalog else None,
             "scope": "只确认来源准入，不证明精度、最大能力或全部设备边界。" if required else "非热组件保留原数据门禁；元数据不等于完整设备物理认证。"}
+
+
+def _site_estimate_admission(ctx, goal, view, variables):
+    """Admit a bounded, frozen site hypothesis without inventing metrology evidence.
+
+    Strict simulation-component admission is unchanged. Estimates never earn a
+    physical certificate; their assumptions travel with the protocol/report.
+    """
+    path = ctx.vault.resolve(view['dataset']).path / 'lineage.json'
+    lineage = json.loads(path.read_text(encoding='utf-8'))
+    contract = lineage.get('chiller_inlet_contract')
+    if not contract:
+        return None
+    blockers, rows = [], []
+    if (goal.get('object_model') != 'chiller_api.v1' or contract.get('version') != 1
+            or contract.get('scope') != 'exploratory_estimates_only'
+            or contract.get('source_ref') != lineage.get('derived_from')):
+        blockers.append('估算输入契约、物模型或来源修订不匹配')
+    metadata = {v['variable_id']: v for v in variables}
+    parent = {v['variable_id']: v for v in ctx.vault.load_variables(lineage['derived_from'])}
+    definitions = contract.get('variables', {})
+    allowed_methods = {'evaporator_return_t': 'parallel_flow_weighted_return',
+                       'condenser_f': 'active_pump_frequency_share', 'heat_estimate': 'water_heat_proxy_1.163'}
+    topology = contract.get('topology', {})
+    if not topology.get('source') or topology.get('header_arrangement') != 'parallel':
+        blockers.append('缺少用户确认的并联拓扑依据')
+    bindings = resolve_feature_sources(view, view['objects'])
+    chw, cw = topology.get('chilled_headers', []), topology.get('cooling_headers', [])
+    pumps = [v.get('cooling_pump') for v in topology.get('pump_chiller_mapping', {}).values()]
+    def dependencies(prop, obj):
+        if prop == 'evaporator_return_t':
+            return {f'{x}.{p}' for x in chw for p in ('f','t_return')}
+        if prop == 'condenser_f':
+            return {f'{x}.f' for x in cw} | {f'{x}.{p}' for x in pumps for p in ('status_frequency','status_run')}
+        return {f'{obj}.evaporator_f'} | {f'{x}.{p}' for x in chw for p in ('f','t_return','t_supply')}
+    for obj, sources in bindings.items():
+        if obj not in topology.get('pump_chiller_mapping', {}):
+            blockers.append(f'{obj}: 未登记拓扑')
+        for alias, vid in sources.items():
+            prop = vid.rsplit('.', 1)[-1]
+            ok = vid == f'{obj}.{alias}' and prop in {'evaporator_return_t', 'condenser_return_t', 'evaporator_f', 'condenser_f'} and vid in metadata
+            if prop in allowed_methods:
+                d = definitions.get(vid, {})
+                deps = d.get('dependencies', [])
+                ok = ok and d.get('role') == 'inlet' and d.get('method') == allowed_methods[prop] and bool(deps)
+                ok = ok and set(deps) == dependencies(prop, obj) and d.get('unit') == metadata.get(vid, {}).get('unit')
+                ok = ok and metadata.get(vid, {}).get('source_kind') == 'estimated'
+                ok = ok and all(dep in parent and dep.rsplit('.', 1)[-1] in {'f','t_return','status_frequency','status_run'} for dep in deps)
+            else:
+                ok = ok and vid in parent and parent[vid]['source_kind'] == 'measured'
+            rows.append({'device': obj, 'input': alias, 'source': vid, 'status': 'exploratory' if ok else 'blocked',
+                         'source_kind': metadata.get(vid, {}).get('source_kind'), 'unit': metadata.get(vid, {}).get('unit'),
+                         'reason': '来源可追溯；测量误差/估算水力假设未认证'})
+            if not ok:
+                blockers.append(f'{vid}: 不允许的输入或来源依赖')
+        label = f"{obj}.{view['target']}"
+        if view['target'] == 'power':
+            if parent.get(label, {}).get('source_kind') != 'measured' or parent.get(label, {}).get('unit') != 'kW':
+                blockers.append(f'{label}: 缺少接口功率标签')
+        elif view['target'] == 'heat_estimate':
+            d = definitions.get(label, {})
+            if (d.get('role') != 'label' or d.get('method') != allowed_methods['heat_estimate']
+                    or not d.get('dependencies') or set(d['dependencies']) != dependencies('heat_estimate', obj)
+                    or not all(x in parent for x in d['dependencies']) or metadata.get(label, {}).get('unit') != 'kW'):
+                blockers.append(f'{label}: 缺少估算冷量标签血缘')
+        else:
+            blockers.append('本研究仅支持功率和显式估算冷量；接口裁零 load 不作训练标签')
+    return {'status': 'blocked' if blockers else 'ready', 'required': True, 'dataset_ref': view['dataset'],
+            'goal_id': goal.get('goal_id'), 'research_scope': 'exploratory_without_observed_control',
+            'rows': rows, 'blockers': blockers, 'bindings': bindings, 'catalog_sha256': None,
+            'source_contract': contract, 'certified': False,
+            'control_identifiability': 'unknown; no setpoint tracking or maximum-capacity certification',
+            'scope': '仅限可追溯输入假设的探索；估算冷量不是独立单机计量，参数缺失不代表边界通过。'}
 
 
 def operator_admission(ctx, goal_id, dataset_ref, view_id=None, refresh_live=False):

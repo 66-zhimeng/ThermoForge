@@ -1,0 +1,60 @@
+# API-specific semantics; no legacy current-percent load formula or invented equipment limits.
+contract: TFOM
+contract_version: '1.0'
+model_id: chiller_api
+version: '1.0'
+properties:
+  power:
+    name_zh: 接口输入功率
+    unit: kW
+    quantity_kind: power
+    dtype: float
+    role: target
+  load:
+    name_zh: 接口原始冷量（带裁零，仅审计）
+    unit: kW
+    quantity_kind: power
+    dtype: float
+    role: target
+  heat_estimate:
+    name_zh: 总管水侧估算实际冷量
+    unit: kW
+    quantity_kind: power
+    dtype: float
+    role: target
+  condenser_return_t:
+    name_zh: 冷凝侧入口温度
+    unit: Cel
+    quantity_kind: temperature
+    dtype: float
+    role: state
+  evaporator_supply_t:
+    name_zh: 接口蒸发出水温度（只作标签审计）
+    unit: Cel
+    quantity_kind: temperature
+    dtype: float
+    role: state
+  evaporator_return_t:
+    name_zh: 并联总管估算蒸发入口
+    unit: Cel
+    quantity_kind: temperature
+    dtype: float
+    role: state
+  evaporator_f:
+    name_zh: 蒸发侧流量
+    unit: m3/h
+    quantity_kind: volume_flow
+    dtype: float
+    role: state
+  condenser_f:
+    name_zh: 频率分配估算冷凝流量
+    unit: m3/h
+    quantity_kind: volume_flow
+    dtype: float
+    role: state
+  status_run:
+    name_zh: 运行状态
+    unit: '1'
+    quantity_kind: dimensionless
+    dtype: boolean
+    role: state

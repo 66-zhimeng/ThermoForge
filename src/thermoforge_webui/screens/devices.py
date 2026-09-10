@@ -49,6 +49,21 @@ def devices_page():
     st.title("设备档案与模型约束")
     st.caption("型号共用参数 → 每台设备的覆盖 → 多个研发目标共享档案。保存后长期保留；实验使用冻结版本。")
     try:
+        with st.expander('从设计参数接口导入冷机档案'):
+            from thermoforge_v2.design_catalog import DEFAULT_URL, fetch_catalog, import_chillers
+            url = st.text_input('设计参数目录地址', DEFAULT_URL)
+            namespace = st.text_input('关联训练数据集命名空间', 'ALGO_CHILLER_RESEARCH_2025')
+            st.caption('本入口导入冷机；全部原始目录作为证据保存。未提供参数保持未知，接口声明不会自动变成已确认硬限制。已有档案不覆盖。')
+            if st.button('读取设计参数目录'):
+                st.session_state['design_catalog_preview'] = fetch_catalog(url)
+            preview = st.session_state.get('design_catalog_preview')
+            if preview:
+                st.caption(f"已读取 {preview['url']} · {preview['queried_at']}")
+                st.dataframe([{'设备':d['device_id'], '类型':d['device_type'], '参数':str(d.get('current_design_params',{})),
+                               '警告':'；'.join(d.get('characteristics',{}).get('warnings',[]))}
+                              for d in preview['response']['data']['devices']], hide_index=True)
+                if st.button('导入预览中的冷机档案'):
+                    st.write(import_chillers(ProfileStore(RESEARCH_ROOT), preview, namespace))
         _page(ProfileStore(RESEARCH_ROOT))
     except (ValueError, OSError, sqlite3.Error, zipfile.BadZipFile, KeyError, TypeError) as exc:
         st.error(str(exc))

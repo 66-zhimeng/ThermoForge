@@ -95,7 +95,8 @@ def _safe_development_diagnostics(item):
                     if isinstance(case.get("inputs"), Mapping):
                         copied["inputs"] = {str(k): [scalar(x) for x in v[:40]]
                             for k, v in list(case["inputs"].items())[:20] if isinstance(v, list)
-                            and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)}
+                            and all((isinstance(x, (int, float)) and not isinstance(x, bool))
+                                    or (isinstance(x, str) and x in {'nan','inf','-inf'}) for x in v)}
                         copied['inputs'].update(fields(case['inputs'], (
                             't_chw_in', 't_cw_in', 't_chw_set', 'm_chw', 'm_cw', 'enabled')))
                 cases.append(copied)
