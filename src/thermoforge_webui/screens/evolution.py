@@ -41,6 +41,10 @@ def render_evolution(client, runs):
     st.write(f"状态：{labels.get(doc['status'],doc['status'])} · 累计用量：{doc['tokens_used']:,} / {budget_label} token")
     if doc.get('error'): st.warning(doc['error'])
     if doc.get('stop_reason'): st.info(doc['stop_reason'])
+    from thermoforge_v2.evolution import historical_parents
+    elite=historical_parents(doc['rounds'],doc['request']['keep'])
+    if elite:
+        st.write('历史保留方案（跨全部轮次）：'+ '、'.join(p['job_id'] for p in elite))
     columns=st.columns(3)
     for col,action,label in zip(columns,['pause','resume','cancel'],['暂停计划','继续计划','取消后续轮次']):
         if col.button(label,disabled=doc['status'] in {'completed','cancelled','budget_exhausted'}):

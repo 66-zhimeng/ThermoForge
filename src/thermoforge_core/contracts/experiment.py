@@ -37,6 +37,9 @@ class ModelSpec(BaseModel):
 
     @model_validator(mode="after")
     def _category_consistent(self) -> "ModelSpec":
+        if "tf_preprocessing" in self.hyperparameters:
+            from thermoforge_research.preprocessing import parse_spec
+            parse_spec(self.hyperparameters["tf_preprocessing"])
         if self.category == "hybrid" and not (self.physics and self.residual):
             raise ValueError("hybrid 实验必须同时声明 physics 与 residual")
         if self.category == "physics" and not self.physics:

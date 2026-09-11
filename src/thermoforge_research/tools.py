@@ -1628,6 +1628,7 @@ def _experiment_artifacts(ctx: ToolContext, exp_id: str) -> list[dict[str, Any]]
                        ("predictions.parquet", "predictions"),
                        ("split.json", "split"),
                        ("split_profile.json", "split_profile"),
+                       ("preprocessing.json", "training_preprocessing"),
                        ("physics_report.json", "physics_report"),
                        ("planner_trace.json", "planner_trace")):
         path = exp_dir / name
@@ -1644,7 +1645,7 @@ def _metrics_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     surfaces = {
         name: {"n_samples": surf.get("n_samples"),
                "metrics": surf.get("metrics"),
-               **({key: surf[key] for key in ("diagnostics", "boundary_probe", "undefined", "mape_valid_fraction") if key in surf}
+               **({key: surf[key] for key in ("diagnostics", "boundary_probe", "undefined", "mape_valid_fraction", "preprocessing") if key in surf}
                   if name in {"train", "validate"} else {})}
         for name, surf in (metrics.get("surfaces") or {}).items()
     }

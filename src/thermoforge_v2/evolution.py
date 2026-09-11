@@ -48,12 +48,21 @@ def select_parents(jobs, reviews, keep=3):
     selected, identities = [], set()
     for j in ordered:
         model = j.get('model') or {}
-        identity = model.get('content_hash') or json.dumps(model.get('spec'), sort_keys=True)
+        identity = json.dumps([model.get('content_hash'),model.get('spec')], sort_keys=True)
         if identity not in identities:
             selected.append(j['id']); identities.add(identity)
         if len(selected) == keep:
             break
     return selected
+
+
+def historical_parents(rounds, keep=3):
+    """Select across all archived rounds, not merely the latest generation."""
+    jobs=[j for r in rounds for j in r.get('archive',{}).get('jobs',[])]
+    reviews=[v for r in rounds for v in r.get('archive',{}).get('reviews',[])]
+    selected=select_parents(jobs,reviews,keep)
+    owners={j['id']:r['run_id'] for r in rounds for j in r.get('archive',{}).get('jobs',[])}
+    return [{'run_id':owners[jid],'job_id':jid} for jid in selected]
 
 
 class CampaignStore:
@@ -194,6 +203,7 @@ class CampaignManager:
                     'review_complete':len({v['track_id'] for v in reviews})==5,
                     'selection_note':'Development search only; unsafe/unknown selections are research parents, never deployment approval.'})
                 self.store.save(d)
+            d['historical_parents']=historical_parents(d['rounds'],cfg['keep'])
             if len(d['rounds'])>=cfg['max_rounds']:
                 d['status']='completed'
                 if not r['archive']['review_complete'] or not r['archive']['selected_jobs']:
@@ -232,8 +242,7 @@ class CampaignManager:
         run=self.service.store.create_run(prepared['config'],prepared['protocol'],d['id']+f'-round-{index}')
         parents=[]
         if d['rounds']:
-            prev=d['rounds'][-1]
-            parents=[{'run_id':prev['run_id'],'job_id':jid} for jid in prev['archive']['selected_jobs']]
+            parents=historical_parents(d['rounds'],cfg['keep'])
         d['rounds'].append({'index':index,'run_id':run['run_id'],'parents':parents,'status':'queued','created_at':time.time()})
         self.store.save(d)
         self.service.loop.call_soon_threadsafe(self.service.engine.launch,run['run_id'])
@@ -262,8 +271,8 @@ def round_context(engine, rid, tid):
                 entry['source_sha256']=hashlib.sha256(code.encode()).hexdigest()
                 entry['source_note']='Inherited source; resubmit version in this track before fitting. Never silently import another track module.'
         parents.append(entry)
-    preceding=campaign['rounds'][current['index']-2] if current['index']>1 else None
-    directions=[direction for review in (preceding or {}).get('archive',{}).get('reviews',[]) for direction in review.get('directions',[])]
+    preceding=campaign['rounds'][:current['index']-1]
+    directions=[direction for r in reversed(preceding) for review in r.get('archive',{}).get('reviews',[]) for direction in review.get('directions',[])]
     directions=[v for v in directions if v.get('parent_job_id') in {p['job_id'] for p in current['parents']}]
     return {'ok':True,'round':current['index'],'parents':parents,
             'this_round_reviews':engine.store.records(rid,'round_reviews') if tid=='main' else [],

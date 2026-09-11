@@ -29,6 +29,24 @@ from phase2_helpers import (
 ACTOR = "test-runner"
 
 
+def test_processing_changes_fit_only_and_preserves_evaluation_rows(env):
+    tmp_path, _, _, ledger = env
+    raw, first = _register_and_run(env, 'EXP-0001')
+    processed=make_experiment('EXP-0002')
+    processed.model.hyperparameters['tf_preprocessing']=json.dumps({'method':'time_median',
+        'relative_tolerance':1.0,'window_seconds':7200,'max_gap_seconds':7200,'min_samples':2})
+    ledger.register_experiment(processed.model_dump(by_alias=True,mode='json'),actor=ACTOR)
+    second=run_experiment(processed,research_root=tmp_path/'research',vault_root=tmp_path/'vault',
+        ledger=ledger,actor=ACTOR,purge_seconds=0.0,embargo_seconds=2700.0)
+    assert second['status']=='completed',second.get('error')
+    for surface in ['train','validate','A']:
+        assert first['metrics']['surfaces'][surface]['n_samples']==second['metrics']['surfaces'][surface]['n_samples']
+    audit=json.loads((tmp_path/'research/experiments/EXP-0002/preprocessing.json').read_text(encoding='utf-8'))
+    assert audit['output_rows']<audit['input_rows']
+    assert second['metrics']['surfaces']['validate']['preprocessing']['fingerprint']==audit['fingerprint']
+    assert 'preprocessing' not in second['metrics']['surfaces']['A']
+
+
 @pytest.fixture()
 def env(tmp_path):
     vault, ref = build_chiller_vault(tmp_path)

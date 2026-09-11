@@ -90,7 +90,10 @@ def research_v2_page() -> None:
         st.caption("检查服务启动状态、Codex 安装和认证后，重新打开或刷新此页。")
         return
 
-    prepare_tab, create, evolution, monitor = st.tabs(["准备目标与视图", "新建研究", "分轮演化", "运行与报告"])
+    prepare_tab, create, processing, evolution, monitor = st.tabs(["准备目标与视图", "新建研究", "数据处理", "分轮演化", "运行与报告"])
+    with processing:
+        from .processing import render_processing
+        render_processing(client, runs)
     with evolution:
         from .evolution import render_evolution
         render_evolution(client, runs)
@@ -199,6 +202,9 @@ def _create(client, preparation: dict[str, Any]) -> None:
         right.caption("全局上限 = 每条轨迹额度 ×（候选数量 + 1）；提交时计算。独立限额包含该轨迹全部训练尝试。")
         workers = left.number_input("实验并发数（当前固定串行）", min_value=1, max_value=1, value=1, step=1, disabled=True)
         timeout = right.number_input("单次实验超时（秒）", min_value=10, max_value=7200, value=int(defaults.get("experiment_timeout_seconds", 300)), step=30)
+        processing_request=st.session_state.get('v2_processing_requirement')
+        if processing_request:
+            st.caption('已从数据处理预览带入训练方案：'+json.dumps(processing_request,ensure_ascii=False))
         guidance = st.text_area("研究目标与额外要求", value=str(defaults.get("guidance") or ""),
                                 placeholder="例如：优先验证物理约束；分析失败原因；每项想法登记真实来源。")
         st.caption("按所选候选数量启动 Codex 研究实例；训练实验在后台服务中全局串行排队。用量受后端可观测能力限制，未知费用不显示为零。")
@@ -227,6 +233,10 @@ def _create(client, preparation: dict[str, Any]) -> None:
               "token_budget": int(token_budget), "token_budget_per_track": int(track_tokens), "strategy": strategy,
               "experiment_workers": int(workers), "experiment_timeout_seconds": int(timeout),
               "guidance": guidance.strip()}
+    if processing_request:
+        config['guidance'] += '\n优先对照以下训练处理方案，将其合并进ModelSpec.hyperparameters；允许登记不同处理假设，但验证集不可改变：'+json.dumps(processing_request,ensure_ascii=False)
+        if config.get('baseline_model'):
+            config['baseline_model'].setdefault('hyperparameters',{}).update(processing_request)
     if view_id.strip():
         config["view_id"] = view_id.strip()
     digest = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()

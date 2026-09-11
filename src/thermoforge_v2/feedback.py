@@ -41,7 +41,7 @@ def _surface(value: Any) -> dict[str, Any]:
     result: dict[str, Any] = {"status": "available" if metrics else "unavailable", "metrics": metrics}
     if isinstance(count, (int, float)) and not isinstance(count, bool) and math.isfinite(count) and count >= 0:
         result["n_samples"] = int(count)
-    for key in ("diagnostics", "boundary_probe", "undefined", "mape_valid_fraction"):
+    for key in ("diagnostics", "boundary_probe", "undefined", "mape_valid_fraction", "preprocessing"):
         if key in surface:
             result[key] = surface[key]
     from thermoforge_research.diagnostics import boundary_issue_summary

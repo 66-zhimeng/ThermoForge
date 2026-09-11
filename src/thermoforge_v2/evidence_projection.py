@@ -59,6 +59,12 @@ def _safe_development_diagnostics(item):
     def fields(value, keys):
         return {k: scalar(value[k]) for k in keys if isinstance(value, Mapping) and k in value}
     result = {}
+    prep = item.get("preprocessing")
+    if isinstance(prep, Mapping):
+        result["preprocessing"] = fields(prep, ("version","scope","fingerprint","input_rows","retained_source_rows","output_rows","retention_rate","maximum_group_target_span","note"))
+        result["preprocessing"]["config"] = {k:v for k,v in (prep.get("config") or {}).items() if isinstance(v,(str,int,float,bool))}
+        result["preprocessing"]["effective_tolerances"] = {str(k):scalar(v) for k,v in (prep.get("effective_tolerances") or {}).items()}
+        result["preprocessing"]["excluded_counts"] = {str(k):scalar(v) for k,v in (prep.get("excluded_counts") or {}).items()}
     residual = item.get("diagnostics")
     if isinstance(residual, Mapping):
         summary_keys = ("n", "mae", "rmse", "p95_absolute_error", "max_absolute_error", "negative_prediction_count", "minimum_prediction", "bias_prediction_minus_actual")

@@ -165,7 +165,7 @@ def _load_lab_module(spec: Mapping[str, Any], exp_dir: Path):
 def _build_model(model_spec: Mapping[str, Any], seed: int,
                  lab_module: Any | None = None):
     category = model_spec["category"]
-    hp = model_spec.get("hyperparameters", {})
+    hp = {k:v for k,v in model_spec.get("hyperparameters", {}).items() if k != "tf_preprocessing"}
     if category == "data":
         estimator = model_spec.get("estimator") or model_spec.get("residual")
         if estimator in ("linear", "ridge"):
@@ -366,8 +366,13 @@ def run(spec_path: Path) -> dict[str, Any]:
     lab_module = _load_lab_module(spec, exp_dir)
     model = _build_model(exp["model"], int(seed), lab_module=lab_module)
     train_df = subsets["train"]
-    y_train = train_df[target].to_numpy(np.float64)
-    _fit(model, train_df, y_train, features)
+    from .preprocessing import process_training, summary as processing_summary
+    fit_df, processing = process_training(train_df, features, target,
+        exp["model"].get("hyperparameters", {}).get("tf_preprocessing"))
+    _write_json(exp_dir / "preprocessing.json", processing)
+    if not len(fit_df): raise ResearchError("TFX-905", "数据处理后训练集为空；请检查稳定阈值和窗口")
+    y_train = fit_df[target].to_numpy(np.float64)
+    _fit(model, fit_df, y_train, features)
     model_dir = exp_dir / "model"
     # 目录必须先建好：`_lab_check` 在调 save() 前是 mkdir 过的，这里不建
     # 就意味着「过了五连检的模块仍可能在真实实验里 FileNotFoundError」——
@@ -410,6 +415,8 @@ def run(spec_path: Path) -> dict[str, Any]:
             object_ids=sub["object_id"].astype(str).tolist(),
         )
         metrics_doc["surfaces"][surface] = report.to_dict()
+        if surface in {"train", "validate"}:
+            metrics_doc["surfaces"][surface]["preprocessing"] = processing_summary(processing)
         if surface in {"train", "validate"}:
             from thermoforge_research.diagnostics import residual_diagnostics, run_device_boundaries
             metrics_doc["surfaces"][surface]["diagnostics"] = residual_diagnostics(sub, y_true, y_pred, features)
@@ -506,8 +513,12 @@ def run(spec_path: Path) -> dict[str, Any]:
                 continue
             fold_model = _build_model(exp["model"], int(seed),
                                       lab_module=lab_module)
-            _fit(fold_model, ftrain,
-                 ftrain[target].to_numpy(np.float64), features)
+            fold_fit, fold_audit = process_training(ftrain, features, target,
+                exp["model"].get("hyperparameters", {}).get("tf_preprocessing"))
+            _write_json(exp_dir / f"preprocessing_fold_{fold.fold}.json", fold_audit)
+            if not len(fold_fit): raise ResearchError("TFX-905", "折内数据处理后训练集为空")
+            _fit(fold_model, fold_fit,
+                 fold_fit[target].to_numpy(np.float64), features)
             y_true = feval[target].to_numpy(np.float64)
             y_pred = np.asarray(
                 fold_model.predict(_model_frame(feval, features)),

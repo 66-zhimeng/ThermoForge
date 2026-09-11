@@ -77,6 +77,9 @@ def render_diagnostics(jobs, run_id):
             continue
         if part.get("metrics"):
             st.dataframe([part["metrics"]], hide_index=True, width="stretch")
+        if surface == 'train' and part.get('preprocessing'):
+            st.write('本次训练数据处理（原始验证口径不变）')
+            st.json(part['preprocessing'])
         residual = part.get("diagnostics") or {}
         groups = [{"分组": name, **residual[name]} for name in ("all", "zero_target", "nonzero_target")
                   if isinstance(residual.get(name), dict)]

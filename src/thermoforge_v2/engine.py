@@ -124,6 +124,11 @@ class ResearchEngine:
                 for record in self.store.records(rid, kind)}
 
     def _mediator(self, rid, tid, name, args):
+        if name == "research_preprocessing_preview":
+            from .processing_preview import preview
+            if self.store.get_run(rid).get("round_review_phase"):
+                raise ValueError("评审期间不能新增数据处理探索")
+            return preview(self.ctx, self.store.get_run(rid), args.get("config") or {})
         if name in {'research_round_context','research_round_evidence','research_round_review'}:
             from .evolution import peer_tool
             return peer_tool(self,rid,tid,name,args)
@@ -207,6 +212,7 @@ class ResearchEngine:
         domain = self.tools_factory(self.store, self.ctx, rid, tid,
                                     experiment_semaphore=self.experiment_semaphore)
         extra = self._specs(track["role"])
+        extra += [spec("research_preprocessing_preview", "仅预览冻结训练集：raw/steady/time_median/input_bins。返回配置写入ModelSpec.hyperparameters.tf_preprocessing（JSON字符串），训练处理自动执行；验证不变。", {"config":{"type":"object"}})]
         if run['config'].get('round_campaign_id'):
             extra += [spec('research_round_context','读取继承模型源码、父实验及上轮评审方向',{}),
                       spec('research_round_evidence','评审阶段分页读取本轮全部实验；job_id读取单项诊断',{'offset':{'type':'integer','minimum':0},'job_id':{'type':'string'}}),
