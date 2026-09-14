@@ -24,11 +24,17 @@ def data_page() -> None:
     copilot_banner("data")
     api_data_source()
     revisions = cache.revisions()
+    archived = [row for row in revisions if not row.research_eligible]
+    if archived:
+        st.caption(f"已归档 {len(archived)} 个旧数据修订版。历史实验和模型继续可查、可推理；新研究使用 API 数据。")
+        if not st.checkbox("查看归档数据（仅供历史查询）", key="show_archived_data"):
+            revisions = [row for row in revisions if row.research_eligible]
     if not revisions:
         empty_state(
             "Vault 里还没有数据集",
             "AI 可通过活动 API 直接查询；只有固定实验数据时才需要导入快照。"
-            "在上方「API 数据源与历史快照」通过 API 导入设备历史。", icon="🗂")
+            "在上方「API 数据源与历史快照」导入设备历史，"
+            "新研究请选择 API 导入的修订版。", icon="🗂")
         return
 
     ref = _picker(revisions)
@@ -54,7 +60,9 @@ def data_page() -> None:
 
 def _picker(revisions: list[catalog.RevisionRow]) -> str:
     labels = {row.ref: f"{row.dataset_id} · {row.revision}"
-              f"（{row.rows or 0:,} 行）" for row in revisions}
+              f"（{row.rows or 0:,} 行）" + (" · 已归档" if not row.research_eligible else "") for row in revisions}
+    if st.session_state.get("data_ref") not in labels:
+        st.session_state.pop("data_ref", None)
     ref = st.selectbox("数据集修订版", options=list(labels),
                        format_func=lambda r: labels[r],
                        key="data_ref")

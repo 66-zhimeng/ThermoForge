@@ -16,6 +16,9 @@ from thermoforge_v2.profile import CODEX_EFFORT, CODEX_MODEL
 
 FAKE_SERVER = r'''
 import json,os,sys
+if os.name=='nt':
+ import ctypes
+ assert not ctypes.windll.kernel32.GetConsoleWindow()
 def out(d): print(json.dumps(d),flush=True)
 def event(m,p): out({'method':m,'params':p})
 def done(status='completed'):
@@ -43,6 +46,7 @@ for line in sys.stdin:
   assert p['permissions']=='thermoforge_research'
   assert p['runtimeWorkspaceRoots']==[p['cwd']]
   assert config['service_tier']=='default'
+  assert config['notify']==[]
   assert p['serviceTier']=='default'
   assert p['config']['service_tier']=='default'
   assert p['config']['model']==p['model']==config['model']

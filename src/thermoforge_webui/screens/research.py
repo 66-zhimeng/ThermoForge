@@ -94,9 +94,9 @@ def _setup() -> None:
         st.warning("还没配置模型接口，AI 规划不了。先去「设置」页填 API 密钥。",
                    icon="🔑")
 
-    revisions = cache.revisions()
+    revisions = [row for row in cache.revisions() if row.research_eligible]
     if not revisions:
-        empty_state("Vault 里还没有数据集", "先去「数据」页导入数据。", icon="🤖")
+        empty_state("还没有可用于新研究的 API 数据", "先去「数据」页通过活动 API 导入历史快照。历史 Excel 仅供归档查询。", icon="🤖")
         return
 
     tab_run, tab_goal, tab_view, tab_usage = st.tabs(

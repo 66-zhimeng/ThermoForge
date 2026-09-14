@@ -31,6 +31,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from thermoforge_core.processes import background_process_options
+
 from thermoforge_core.canonical import sha256_hex
 from thermoforge_core.contracts.model_package import (
     MODEL_STATUSES,
@@ -472,6 +474,7 @@ class ModelRegistry:
                  str(pkg)],
                 cwd=cold_cwd, capture_output=True, text=True, timeout=180,
                 encoding="utf-8", errors="replace",
+                stdin=subprocess.DEVNULL, **background_process_options(),
             )
         try:
             result = json.loads(proc.stdout.strip().splitlines()[-1])

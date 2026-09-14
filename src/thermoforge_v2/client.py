@@ -11,6 +11,8 @@ import time
 import urllib.error
 import urllib.request
 
+from thermoforge_core.processes import background_process_options
+
 from .contracts import V2Error
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -68,7 +70,7 @@ class V2Client:
                "--vault-root", str(self.vault_root), "--models-root", str(self.models_root)]
         env = os.environ.copy()
         env["PYTHONUNBUFFERED"] = "1"
-        options = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS} if os.name == "nt" else {"start_new_session": True}
+        options = background_process_options(independent=True)
         with (self.root / "service.log").open("ab") as log:
             subprocess.Popen(cmd, cwd=REPO_ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                              env=env, close_fds=True, **options)

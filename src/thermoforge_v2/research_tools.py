@@ -87,6 +87,8 @@ def prepare_protocol(ctx: ToolContext, config_dict: Mapping[str, Any]) -> dict[s
     cfg = copy.deepcopy(dict(config_dict))
     goal_id = _text(cfg.get("goal_id"), "goal_id")
     dataset_ref = _text(cfg.get("dataset_ref"), "dataset_ref")
+    from thermoforge_data.research_policy import require_research_source
+    require_research_source(ctx.vault, dataset_ref)
     entity = ctx.ledger.get(goal_id)
     goal = ResearchGoal(**entity["definition"])
     revision = ctx.vault.resolve(dataset_ref)

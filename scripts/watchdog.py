@@ -31,6 +31,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+from thermoforge_core.processes import background_process_options
+
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_STATE = REPO / "research" / "autoresearch_state.json"
 DEFAULT_LOG = REPO / "research" / "autoresearch.log"
@@ -62,7 +64,8 @@ def _loop_running() -> list[int]:
              "Get-CimInstance Win32_Process -Filter \"Name like '%python%'\" | "
              f"Where-Object {{ $_.CommandLine -like '*{script}*' }} | "
              "Select-Object -ExpandProperty ProcessId"],
-            capture_output=True, text=True, timeout=60, check=False)
+            capture_output=True, text=True, timeout=60, check=False,
+            stdin=subprocess.DEVNULL, **background_process_options())
     except (OSError, subprocess.SubprocessError):
         return []
     return [int(line) for line in out.stdout.split() if line.strip().isdigit()]
@@ -82,7 +85,7 @@ def _restart(state: Mapping[str, Any], log_file: Path) -> str:
                  f"watchdog 检测到进程不在，重新拉起\n")
     subprocess.Popen([sys.executable, *argv], cwd=str(REPO), env=env,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+                     stdin=subprocess.DEVNULL, **background_process_options(independent=True))
     return f"已重新拉起：{' '.join(argv[:4])} …"
 
 
@@ -149,7 +152,8 @@ def _send(to: str, subject: str, body: str, dry_run: bool) -> str:
              "--subject", subject, "--body-file", f"./{tmp.name}",
              "--confirmed"],
             cwd=str(tmp.parent), capture_output=True, text=True,
-            timeout=120, check=False, shell=True)
+            timeout=120, check=False, shell=True,
+            stdin=subprocess.DEVNULL, **background_process_options())
     except (OSError, subprocess.SubprocessError) as exc:
         return f"发信失败（{type(exc).__name__}: {exc}）"
     finally:
@@ -166,7 +170,8 @@ def _install(to: str, at: str) -> int:
     argv = ["schtasks", "/Create", "/TN", "ThermoForgeWatchdog",
             "/SC", "HOURLY", "/MO", "1", "/ST", at,
             "/TR", command, "/F"]
-    result = subprocess.run(argv, capture_output=True, text=True, check=False)
+    result = subprocess.run(argv, capture_output=True, text=True, check=False,
+                            stdin=subprocess.DEVNULL, **background_process_options())
     print(result.stdout or result.stderr)
     if result.returncode == 0:
         print(f"已注册计划任务 ThermoForgeWatchdog，每小时 {at[-2:]} 分执行。\n"

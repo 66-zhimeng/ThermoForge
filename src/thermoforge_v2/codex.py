@@ -17,6 +17,8 @@ import re
 import shutil
 import subprocess
 from typing import Any, Awaitable, Callable, Sequence
+
+from thermoforge_core.processes import background_process_options
 import weakref
 
 from .profile import CODEX_EFFORT, CODEX_MODEL, CODEX_SERVICE_TIER
@@ -90,8 +92,8 @@ def _runtime_version(executable: Path) -> str | None:
     try:
         result = subprocess.run(
             [str(executable), "--version"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            encoding="utf-8", timeout=5, check=False,
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            encoding="utf-8", timeout=5, check=False, stdin=subprocess.DEVNULL,
+            **background_process_options(),
         )
         found = re.search(r"codex-cli\s+(\d+\.\d+\.\d+)(?:\s|$)", result.stdout)
         return found.group(1) if result.returncode == 0 and found else None
@@ -148,6 +150,8 @@ def restricted_config() -> Json:
         "features.code_mode_host": True,
         "features.skip_host_skill_discovery": True,
         "web_search": "disabled",
+        # Background research must not run the desktop turn-ended notifier.
+        "notify": [],
         "skills.include_instructions": False,
         "default_permissions": PERMISSION_PROFILE,
         f"permissions.{PERMISSION_PROFILE}.filesystem": {
@@ -235,7 +239,7 @@ class CodexSession:
                 *command, cwd=str(cwd), stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
                 env={**os.environ, **(self.config.env or {})},
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                **background_process_options(),
                 limit=4 * 1024 * 1024,
             )
             self._reader = asyncio.create_task(self._read_loop())

@@ -51,6 +51,8 @@ PAGE_CATALOG: tuple[PageInfo, ...] = (
     PageInfo("help", "使用手册", "按数据、目标、视图、研发、结果的顺序学习操作，查询状态和常见问题"),
     PageInfo("settings", "设置",
              "模型接口配置、密钥、网络连不上时的分层排查"),
+    PageInfo("interfaces", "接口与 AI 工具",
+             "全部入站与出站接口、API 参数和调用示例、MCP 与 AI 可用工具目录"),
 )
 
 PAGE_KEYS = tuple(info.key for info in PAGE_CATALOG)

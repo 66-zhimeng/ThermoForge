@@ -1,0 +1,828 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ThermoForge interfaces",
+    "version": "2026-09-08",
+    "description": "离线接口目录；外部 API 使用 operation servers，/rpc 仅限本地认证客户端。"
+  },
+  "paths": {
+    "/api/algo/instances": {
+      "get": {
+        "summary": "实例目录",
+        "description": "查询物模型到设备实例的映射；连接数据源时调用。",
+        "tags": [
+          "出站 · 数据 API"
+        ],
+        "responses": {
+          "200": {
+            "description": "示例响应，业务成功须检查 ok / success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "data": {
+                    "ch": [
+                      "ch_01"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "http://172.16.2.13:18080"
+          }
+        ]
+      }
+    },
+    "/api/capability": {
+      "get": {
+        "summary": "属性与单位",
+        "description": "读取能力模型、属性标识、单位和类型，用于配置训练变量映射。",
+        "tags": [
+          "出站 · 数据 API"
+        ],
+        "responses": {
+          "200": {
+            "description": "示例响应，业务成功须检查 ok / success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "data": [
+                    {
+                      "identifier": "ch",
+                      "properties": [
+                        {
+                          "identifier": "power",
+                          "unit": "kW"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "http://172.16.2.13:18080"
+          }
+        ]
+      }
+    },
+    "/api/algo/values": {
+      "post": {
+        "summary": "当前值",
+        "description": "请求体直接是点位数组。查询失败不会回退到 Excel 或旧快照。",
+        "tags": [
+          "出站 · 数据 API"
+        ],
+        "responses": {
+          "200": {
+            "description": "示例响应，业务成功须检查 ok / success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "data": [
+                    {
+                      "thing_model": "ch",
+                      "instance_id": "ch_01",
+                      "thing_property": "power",
+                      "value": null,
+                      "ts": null,
+                      "reason": "示例：当前值不可得"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "http://172.16.2.13:18080"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "examples": {
+                "request": {
+                  "value": [
+                    {
+                      "thing_model": "ch",
+                      "instance_id": "ch_01",
+                      "thing_property": "power"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/algo/history": {
+      "post": {
+        "summary": "原始历史",
+        "description": "研究取数与固定快照导入共用；毫秒时间范围，interval_ms 固定为 0，保留缺失与坏质量。",
+        "tags": [
+          "出站 · 数据 API"
+        ],
+        "responses": {
+          "200": {
+            "description": "示例响应，业务成功须检查 ok / success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "data": [
+                    {
+                      "thing_model": "ch",
+                      "instance_id": "ch_01",
+                      "thing_property": "power",
+                      "points": [
+                        {
+                          "ts": 1751299200000,
+                          "val": null,
+                          "qual": 0
+                        }
+                      ],
+                      "truncated": false
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "http://172.16.2.13:18080"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "examples": {
+                "request": {
+                  "value": {
+                    "items": [
+                      {
+                        "thing_model": "ch",
+                        "instance_id": "ch_01",
+                        "thing_property": "power"
+                      }
+                    ],
+                    "from_ts": 1751299200000,
+                    "to_ts": 1751385599999,
+                    "interval_ms": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc": {
+      "post": {
+        "summary": "本地 V2 RPC（8 个操作）",
+        "description": "本地客户端 → V2 服务。Bearer 认证；拒绝带 Origin 的浏览器请求。使用 CLI / MCP 调用，页面不读取认证令牌。",
+        "tags": [
+          "入站 · V2 服务"
+        ],
+        "responses": {
+          "200": {
+            "description": "示例响应，业务成功须检查 ok / success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true,
+                  "result": {
+                    "service": "thermoforge-v2",
+                    "version": "2.0.0"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "examples": {
+                "health": {
+                  "value": {
+                    "method": "health",
+                    "params": {}
+                  }
+                },
+                "prepare": {
+                  "value": {
+                    "method": "prepare",
+                    "params": {
+                      "config": null
+                    }
+                  }
+                },
+                "start": {
+                  "value": {
+                    "method": "start",
+                    "params": {
+                      "config": {
+                        "goal_id": "RG-…",
+                        "dataset_ref": "ALGO_CHILLERS_2025@rev_0001"
+                      },
+                      "idempotency_key": "唯一请求标识"
+                    }
+                  }
+                },
+                "list": {
+                  "value": {
+                    "method": "list",
+                    "params": {}
+                  }
+                },
+                "status": {
+                  "value": {
+                    "method": "status",
+                    "params": {
+                      "run_id": "RUN-…"
+                    }
+                  }
+                },
+                "events": {
+                  "value": {
+                    "method": "events",
+                    "params": {
+                      "run_id": "RUN-…",
+                      "after": 0,
+                      "limit": 100
+                    }
+                  }
+                },
+                "control": {
+                  "value": {
+                    "method": "control",
+                    "params": {
+                      "run_id": "RUN-…",
+                      "action": "pause",
+                      "expected_version": 1,
+                      "changes": {}
+                    }
+                  }
+                },
+                "report": {
+                  "value": {
+                    "method": "report",
+                    "params": {
+                      "run_id": "RUN-…",
+                      "track_id": null
+                    }
+                  }
+                }
+              },
+              "schema": {
+                "type": "object",
+                "required": [
+                  "method"
+                ],
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "health",
+                      "prepare",
+                      "start",
+                      "list",
+                      "status",
+                      "events",
+                      "control",
+                      "report"
+                    ]
+                  },
+                  "params": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "LocalBearer": []
+          }
+        ]
+      }
+    },
+    "/api/docs": {
+      "get": {
+        "summary": "接口说明网页",
+        "description": "V2 服务提供自包含 HTML；无需令牌，不公开认证配置。",
+        "tags": [
+          "入站 · 文档"
+        ],
+        "responses": {
+          "200": {
+            "description": "示例响应，业务成功须检查 ok / success",
+            "content": {
+              "text/html": {
+                "example": "text/html; charset=utf-8"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/docs/api-docs.html": {
+      "get": {
+        "summary": "接口说明网页",
+        "description": "V2 服务提供自包含 HTML；无需令牌，不公开认证配置。",
+        "tags": [
+          "入站 · 文档"
+        ],
+        "responses": {
+          "200": {
+            "description": "示例响应，业务成功须检查 ok / success",
+            "content": {
+              "text/html": {
+                "example": "text/html; charset=utf-8"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat/completions": {
+      "post": {
+        "summary": "模型推理与工具选择",
+        "description": "网页 AI 助手、研究规划与设置页连接自检。地址取设置页 base_url，密钥不进入文档。",
+        "tags": [
+          "出站 · AI"
+        ],
+        "responses": {
+          "200": {
+            "description": "示例响应，业务成功须检查 ok / success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "choices": [],
+                  "usage": {}
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "examples": {
+                "request": {
+                  "value": {
+                    "model": "配置的模型",
+                    "messages": [],
+                    "tools": [],
+                    "stream": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/works": {
+      "get": {
+        "summary": "Crossref 检索",
+        "description": "公开论文元数据；发送关键词与年份筛选。",
+        "tags": [
+          "出站 · 文献"
+        ],
+        "responses": {
+          "200": {
+            "description": "示例响应，业务成功须检查 ok / success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "message": {
+                    "items": []
+                  }
+                }
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "https://api.crossref.org"
+          }
+        ]
+      }
+    },
+    "/api/query": {
+      "get": {
+        "summary": "arXiv 检索",
+        "description": "公开论文元数据；返回 Atom XML。",
+        "tags": [
+          "出站 · 文献"
+        ],
+        "responses": {
+          "200": {
+            "description": "示例响应，业务成功须检查 ok / success",
+            "content": {
+              "application/xml": {
+                "example": "Atom XML feed"
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "https://export.arxiv.org"
+          }
+        ]
+      }
+    },
+    "/graph/v1/paper/search": {
+      "get": {
+        "summary": "Semantic Scholar 检索",
+        "description": "公开论文标题、摘要与引用信息。",
+        "tags": [
+          "出站 · 文献"
+        ],
+        "responses": {
+          "200": {
+            "description": "示例响应，业务成功须检查 ok / success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": []
+                }
+              }
+            }
+          }
+        },
+        "servers": [
+          {
+            "url": "https://api.semanticscholar.org"
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "RunConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "goal_id": {
+            "pattern": "^RG-[0-9]{4,}$",
+            "title": "Goal Id",
+            "type": "string"
+          },
+          "dataset_ref": {
+            "minLength": 1,
+            "title": "Dataset Ref",
+            "type": "string"
+          },
+          "view_id": {
+            "anyOf": [
+              {
+                "pattern": "^VIEW-[0-9]{4,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "View Id"
+          },
+          "candidates": {
+            "default": 5,
+            "maximum": 16,
+            "minimum": 0,
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "gpt-6-astra",
+            "title": "Model"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "ultra",
+            "title": "Reasoning Effort"
+          },
+          "max_experiments": {
+            "default": 20,
+            "maximum": 10000,
+            "minimum": 1,
+            "title": "Max Experiments",
+            "type": "integer"
+          },
+          "max_experiments_per_track": {
+            "default": 4,
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Max Experiments Per Track",
+            "type": "integer"
+          },
+          "max_turns": {
+            "default": 8,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Max Turns",
+            "type": "integer"
+          },
+          "token_budget": {
+            "default": 1000000,
+            "minimum": 1000,
+            "title": "Token Budget",
+            "type": "integer"
+          },
+          "strategy": {
+            "default": "independent",
+            "enum": [
+              "independent",
+              "top_k",
+              "adaptive"
+            ],
+            "title": "Strategy",
+            "type": "string"
+          },
+          "research_mode": {
+            "default": "autonomous",
+            "enum": [
+              "autonomous",
+              "acceptance"
+            ],
+            "title": "Research Mode",
+            "type": "string"
+          },
+          "objective_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "target",
+                  "optimize",
+                  "explore"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Objective Mode"
+          },
+          "objective_metric": {
+            "anyOf": [
+              {
+                "enum": [
+                  "CVRMSE",
+                  "RMSE",
+                  "MAE",
+                  "MAPE",
+                  "NMBE",
+                  "R2"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Objective Metric"
+          },
+          "baseline_model": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "description": "模型规格：类别 + 路线细节（物理方程版本 / 残差学习器等）。\n\n`category=\"lab\"` 引用模型实验室（thermoforge_research.model_lab）中\n通过结构校验的模块：`hyperparameters.lab` 给出 `name` 或 `name@vN`，\n其余标量超参原样透传给模块的 `build_model()`。可运行门禁在 runner\n（TFML-006），契约层只管引用格式。",
+                "properties": {
+                  "category": {
+                    "enum": [
+                      "physics",
+                      "data",
+                      "hybrid",
+                      "lab"
+                    ],
+                    "title": "Category",
+                    "type": "string"
+                  },
+                  "physics": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Physics"
+                  },
+                  "residual": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Residual"
+                  },
+                  "estimator": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Estimator"
+                  },
+                  "hyperparameters": {
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "title": "Hyperparameters",
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "category"
+                ],
+                "title": "ModelSpec",
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "min_improvement": {
+            "default": 0.01,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Min Improvement",
+            "type": "number"
+          },
+          "review_required": {
+            "default": true,
+            "title": "Review Required",
+            "type": "boolean"
+          },
+          "reuse_experiments": {
+            "default": false,
+            "title": "Reuse Experiments",
+            "type": "boolean"
+          },
+          "top_k": {
+            "default": 2,
+            "maximum": 16,
+            "minimum": 1,
+            "title": "Top K",
+            "type": "integer"
+          },
+          "stagnation_rounds": {
+            "default": 2,
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Stagnation Rounds",
+            "type": "integer"
+          },
+          "experiment_workers": {
+            "default": 1,
+            "maximum": 1,
+            "minimum": 1,
+            "title": "Experiment Workers",
+            "type": "integer"
+          },
+          "experiment_timeout_seconds": {
+            "default": 300,
+            "maximum": 7200,
+            "minimum": 10,
+            "title": "Experiment Timeout Seconds",
+            "type": "number"
+          },
+          "turn_timeout_seconds": {
+            "default": 900,
+            "maximum": 7200,
+            "minimum": 10,
+            "title": "Turn Timeout Seconds",
+            "type": "number"
+          },
+          "max_failures": {
+            "default": 3,
+            "maximum": 10,
+            "minimum": 1,
+            "title": "Max Failures",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 42,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "guidance": {
+            "default": "",
+            "maxLength": 16000,
+            "title": "Guidance",
+            "type": "string"
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Validation"
+          },
+          "purge_seconds": {
+            "default": 2700,
+            "minimum": 0,
+            "title": "Purge Seconds",
+            "type": "number"
+          },
+          "embargo_seconds": {
+            "default": 2700,
+            "minimum": 0,
+            "title": "Embargo Seconds",
+            "type": "number"
+          },
+          "y_floor": {
+            "default": 1e-06,
+            "exclusiveMinimum": 0,
+            "title": "Y Floor",
+            "type": "number"
+          }
+        },
+        "required": [
+          "goal_id",
+          "dataset_ref"
+        ],
+        "title": "RunConfig",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "LocalBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

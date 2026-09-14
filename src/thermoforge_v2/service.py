@@ -137,7 +137,8 @@ class ResearchService:
         goals = ctx.ledger.list_goals()
         datasets = []
         for dataset in ctx.vault.list_datasets():
-            datasets.extend({"dataset_id": dataset["dataset_id"], **r} for r in dataset["revisions"])
+            datasets.extend({"dataset_id": dataset["dataset_id"], **r} for r in dataset["revisions"]
+                            if r.get("research_eligible", True))
         result = {"available": backend["available"], "backend": backend, "goals": goals,
                   "datasets": datasets, "errors": errors, "defaults": {
                       k: field.default for k, field in RunConfig.model_fields.items()
@@ -284,6 +285,18 @@ def serve(ctx):
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *args):
                 pass  # 协议日志只记录业务事件，不打印本地认证 token。
+
+            def do_GET(self):
+                if self.path not in {"/api/docs", "/docs/api-docs.html"}:
+                    self.send_error(404)
+                    return
+                from thermoforge_webui.services.interfaces import render_document
+                content = render_document(research_root=service.ctx.research_root).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                self.wfile.write(content)
 
             def do_POST(self):
                 if self.path != "/rpc" or self.headers.get("Origin") or not secrets.compare_digest(

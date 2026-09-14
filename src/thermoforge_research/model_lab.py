@@ -41,6 +41,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+from thermoforge_core.processes import background_process_options
+
 import yaml
 
 from thermoforge_data.preprocess import ApprovalRecord
@@ -229,6 +231,7 @@ def validate_module(
              str(source_path), str(work_dir)],
             cwd=work_dir, env=env, capture_output=True, text=True,
             timeout=timeout_seconds, encoding="utf-8", errors="replace",
+            stdin=subprocess.DEVNULL, **background_process_options(),
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "checks": [], "error": (

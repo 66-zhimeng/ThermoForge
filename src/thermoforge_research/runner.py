@@ -31,6 +31,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+from thermoforge_core.processes import background_process_options
+
 from thermoforge_core.canonical import sha256_hex
 from thermoforge_core.contracts.experiment import Experiment
 from thermoforge_core.fingerprint import current_platform_tag, environment_lock
@@ -93,7 +95,7 @@ def _git_rev(cwd: Path) -> str | None:
     try:
         out = subprocess.run(
             ["git", "rev-parse", "HEAD"], cwd=cwd, capture_output=True,
-            text=True, timeout=10,
+            text=True, timeout=10, stdin=subprocess.DEVNULL, **background_process_options(),
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -163,12 +165,16 @@ def run_experiment(
     # 必须绝对：子进程的 cwd 就是 exp_dir，相对路径会在子进程内被二次解析，
     # 拼成 `<exp_dir>/<relative_root>/experiments/<exp_id>/...` 而找不到目录。
     exp_dir = (research_root / "experiments" / exp_id).resolve()
-    exp_dir.mkdir(parents=True, exist_ok=True)
 
     if view_definition is None:
         if ledger is None:
             raise ValueError("未提供 view_definition 时必须提供 ledger")
         view_definition = ledger.get(experiment.dataset_view)["definition"]
+
+    from thermoforge_data.vault import DataVault
+    from thermoforge_data.research_policy import require_research_source
+    require_research_source(DataVault(vault_root), str(view_definition["dataset"]))
+    exp_dir.mkdir(parents=True, exist_ok=True)
 
     if view_definition.get("feature_sources"):
         # Direct runner callers must pass the same source authorization as tool callers.
@@ -249,6 +255,7 @@ def run_experiment(
         [sys.executable, "-m", "thermoforge_research._child", "spec.json"],
         cwd=exp_dir, env=env, capture_output=True, text=True,
         timeout=timeout_seconds, encoding="utf-8", errors="replace",
+        stdin=subprocess.DEVNULL, **background_process_options(),
     )
     duration = time.monotonic() - started
 

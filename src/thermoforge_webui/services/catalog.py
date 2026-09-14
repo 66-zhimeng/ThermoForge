@@ -38,6 +38,8 @@ class RevisionRow:
     time_range: tuple[str | None, str | None]
     content_sha256: str
     created_at: str | None
+    research_eligible: bool = True
+    source_status: str = "available"
 
 
 def list_revisions(ctx: ToolContext) -> list[RevisionRow]:
@@ -57,6 +59,8 @@ def list_revisions(ctx: ToolContext) -> list[RevisionRow]:
                 time_range=(time_range[0], time_range[1]),
                 content_sha256=str(revision.get("content_sha256") or ""),
                 created_at=revision.get("created_at"),
+                research_eligible=revision.get("research_eligible", True),
+                source_status=revision.get("source_status", "available"),
             ))
     rows.sort(key=lambda r: (r.dataset_id, r.revision), reverse=True)
     return rows

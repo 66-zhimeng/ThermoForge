@@ -434,6 +434,7 @@ class DataVault:
             ).fetchall()
         )
         datasets: dict[str, dict[str, Any]] = {}
+        from .research_policy import research_admission
         for dataset_id, revision, content_hash, n_rows, t0, t1, created in rows:
             entry = datasets.setdefault(dataset_id, {
                 "dataset_id": dataset_id, "revisions": [],
@@ -445,6 +446,7 @@ class DataVault:
                 "rows": n_rows,
                 "time_range": [t0, t1],
                 "created_at": created,
+                **research_admission(self, f"{dataset_id}@{revision}"),
             })
         return [datasets[k] for k in sorted(datasets)]
 

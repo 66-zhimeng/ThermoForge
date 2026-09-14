@@ -12,6 +12,8 @@ models/
 .pytest_basetemp_v2*/
 .pytest_v2*/
 .pytest_autonomy*/
+.pytest_source_archive*/
+.pytest_no_window/
 harness/agent.toml
 .mcp.json
 !plugins/thermoforge/.mcp.json

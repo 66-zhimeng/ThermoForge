@@ -1591,6 +1591,8 @@ def tf_experiment_plan(
         candidate = (goal_entity.get("definition") or {}).get("candidate_inputs")
         goal_target = (goal_entity.get("definition") or {}).get("target")
         view_def = view_entity.get("definition") or {}
+        from thermoforge_data.research_policy import require_research_source
+        require_research_source(ctx.vault, str(view_def["dataset"]))
         if goal_target and exp.target != goal_target:
             raise ValueError("实验 target 必须与 Research Goal 的 target 一致")
         if candidate and view_def:

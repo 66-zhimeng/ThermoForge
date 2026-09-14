@@ -18,6 +18,11 @@ ThermoForge 是一个面向数据中心 HVAC 的自主物理—数据混合建�
 
 ## 文档导航
 
+网站左下角的「接口与 AI 工具」打开独立说明页 `/interfaces`，覆盖入站 HTTP、出站数据/模型/文献 API、外部 MCP 和内部研究工具。
+离线可打开 [接口说明](./api-docs.html)，或导入根目录 `openapi.json`。
+修改接口或工具后运行 `python scripts/build_interface_docs.py` 更新离线版本；网站从实际注册表生成工具目录。
+数据源切换与旧数据归档见 [API 数据源](./algo-data-source.md)。
+
 > 第一次使用本项目？先读 [新手教程](./getting-started.md)（环境准备、跑通示例、命令行速查）。
 
 V2 六 Codex 后台研究从 [V2 使用指南](./v2-getting-started.md) 开始；

@@ -29,6 +29,7 @@ from thermoforge_webui.screens import (
     settings_page,
 )
 from thermoforge_webui.screens.copilot import PENDING_QUESTION_KEY
+from thermoforge_webui.screens.interfaces import interfaces_page
 from thermoforge_webui.screens.help import help_page
 from thermoforge_webui.screens.devices import devices_page
 
@@ -49,6 +50,7 @@ _SPECS = (
     ("report", report_page, "报告导出", "📄"),
     ("settings", settings_page, "设置", "⚙️"),
     ("help", help_page, "使用手册", "📖"),
+    ("interfaces", interfaces_page, "接口与 AI 工具", "🔌"),
 )
 
 def _home() -> None:
@@ -97,6 +99,7 @@ def _sidebar() -> None:
             for name, path in roots_summary().items():
                 st.caption(f"**{name}**　`{path}`")
         st.caption("只监听 127.0.0.1，同网段的人打不开这个界面。")
+
 
 
 def main() -> None:
