@@ -175,6 +175,10 @@ def _create(client, preparation: dict[str, Any]) -> None:
         view_id = left.selectbox("训练数据视图", view_options,
             format_func=lambda value: view_labels.get(value, "自动（无特殊过滤与跨实例映射时使用）"))
         profile = right.selectbox("研发 AI 配置", ["GPT-5.6 Luna / max", "GPT-6 Astra / ultra"])
+        sample_scope = left.selectbox("样本工况", ["auto", "running", "all"],
+            format_func=lambda value: {"auto": "自动（冷机功耗按实测运行状态筛选）",
+                "running": "仅设备运行工况", "all": "使用原视图工况（含停机/待机）"}[value])
+        left.caption("先筛选状态为运行且输入/标签齐全的样本，再按时间顺序划分；每台设备每段至少需 32 个可用时间点。")
         model, reasoning = (("gpt-5.6-luna", "max") if profile.startswith("GPT-5.6")
                             else ("gpt-6-astra", "ultra"))
         right.caption("主智能体与候选统一使用所选配置；启动后固定。实际生效模型见运行与报告。")
@@ -223,6 +227,7 @@ def _create(client, preparation: dict[str, Any]) -> None:
             st.error(f"共同基线方案无效，请修正后启动：{exc}")
             return
     config = {**device_config, "goal_id": goal_id, "dataset_ref": dataset_ref, "candidates": candidates,
+              "sample_scope": sample_scope,
               "research_mode": "autonomous", "reuse_experiments": bool(reuse and strategy != "independent"),
               "objective_mode": objective_mode, "objective_metric": objective_metric,
               "baseline_model": baseline_model, "min_improvement": float(min_improvement) / 100.0,
@@ -290,6 +295,19 @@ def _monitor(client, run_id: str) -> None:
     st.caption(f"运行 {run_id} · 版本 {run.get('version', '不可得')} · 最近更新 {_timestamp(run.get('updated_at'))}")
     config = run.get("config") or {}
     backend = run.get("effective_backend") or {}
+    coverage = (run.get("protocol") or {}).get("operating_coverage")
+    frozen_view = (run.get("protocol") or {}).get("view_definition", {})
+    if (not coverage and frozen_view.get("target") == "power"
+            and str((frozen_view.get("scope") or {}).get("object_model", "")).startswith("chiller")
+            and (frozen_view.get("filter") or {}).get("status_run") is not True):
+        st.warning("此历史运行未按运行状态筛选样本；已完成不代表运行功耗验收通过。"
+                   "请新建研究使用运行工况切分，最终盲测需另留未参与开发的数据。")
+    if coverage:
+        with st.expander("运行样本与切分覆盖"):
+            st.caption(coverage["note"])
+            st.dataframe(coverage["rows"], hide_index=True)
+            if coverage.get("sample_selection"):
+                st.write("运行样本筛选前后数量（剔除输入或标签缺失/非有限值）：", coverage["sample_selection"])
     st.markdown("#### 研发 AI 与预算")
     st.write(f"请求配置：{config.get('model', '未记录')} / {config.get('reasoning_effort', '未记录')}")
     st.write(f"实际生效：{backend.get('model', '等待后台确认')} / {backend.get('reasoning_effort', '等待后台确认')}")

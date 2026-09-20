@@ -136,12 +136,15 @@ class FakeSession:
         self.interrupted.clear()
         self.turns += 1
         self.scenario.thread_turns[self.thread_id] += 1
-        usage = {"total": {"totalTokens": self.turns * 123}, "last": {"totalTokens": 123}}
+        # last 是本次调用，total 仅是后端累计快照。
+        usage = {"total": {"totalTokens": self.turns * 123},
+                 "last": {"totalTokens": 123}}
         self.scenario.active.add(self.tid)
         self.scenario.peak = max(self.scenario.peak, len(self.scenario.active))
         try:
             if self.scenario.emit_usage:
-                await self.event_handler({"method": "thread/tokenUsage/updated", "params": {"tokenUsage": usage}})
+                await self.event_handler({"method": "thread/tokenUsage/updated", "params": {
+                    "tokenUsage": usage, "threadId": self.thread_id, "turnId": str(self.turns)}})
             if self.scenario.crash_once and not self.scenario.crashed:
                 self.scenario.crashed = True
                 self.state = "failed"

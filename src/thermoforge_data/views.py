@@ -128,6 +128,8 @@ def validate_view_definition(doc: Mapping[str, Any]) -> None:
                if got else "定义里没有 dataset 字段")
         )
     _feature_names(doc)
+    if "finite_samples" in doc and not isinstance(doc["finite_samples"], bool):
+        raise ValueError("finite_samples 必须是 boolean")
     _feature_source_config(doc)
     target = doc.get("target")
     if target is not None and (not isinstance(target, str) or not is_property_code(target)):
@@ -478,7 +480,26 @@ def _build_long_table(
     for prop in needed:
         dtype = projected[f"{object_ids[0]}.{prop}"]["dtype"]
         arrays[prop] = pa.array(out_cols[prop], type=_arrow_type(dtype))
-    return pa.table(arrays)
+    table = pa.table(arrays)
+    if doc.get("finite_samples"):
+        table = finite_sample_table(table, needed)
+    return table
+
+
+def finite_sample_table(table: pa.Table, columns: Sequence[str]) -> pa.Table:
+    """Select available numeric rows before split, retaining zero/negative labels."""
+    from collections import Counter
+    import pyarrow.compute as pc
+    keep = pa.array([True] * table.num_rows)
+    for name in columns:
+        column = table[name].cast(pa.float64())
+        keep = pc.and_(keep, pc.fill_null(pc.is_finite(column), False))
+    selected = table.filter(keep)
+    audit = {"before": dict(Counter(table["object_id"].to_pylist())),
+             "after": dict(Counter(selected["object_id"].to_pylist()))}
+    metadata = dict(table.schema.metadata or {})
+    metadata[b"sample_selection"] = json.dumps(audit, sort_keys=True).encode("utf-8")
+    return selected.replace_schema_metadata(metadata)
 
 
 def _min_count(doc: Mapping[str, Any], base_ts_us: Sequence[int],

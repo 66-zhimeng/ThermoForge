@@ -43,6 +43,8 @@ class RunConfig(BaseModel):
     device_snapshot_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     view_id: str | None = Field(default=None, pattern=r"^VIEW-[0-9]{4,}$")
     candidates: int = Field(default=5, ge=0, le=16)
+    sample_scope: Literal["auto", "running", "all"] = "auto"
+    minimum_operating_samples: int = Field(default=32, ge=3)
     round_campaign_id: str | None = Field(default=None, pattern=r'^CAMPAIGN-[0-9a-f]{16}$')
     model: str | None = CODEX_MODEL
     reasoning_effort: str | None = CODEX_EFFORT
@@ -51,6 +53,7 @@ class RunConfig(BaseModel):
     repair_experiments_per_track: int = Field(default=2, ge=0, le=10)
     max_turns: int = Field(default=8, ge=1, le=200)
     token_budget_unlimited: bool = False
+    token_budget_excludes_cached: bool = True
     token_budget: int = Field(default=1000000, ge=1000)
     token_budget_per_track: int | None = Field(default=None, ge=1000)
     token_budget_main: int | None = Field(default=None, ge=1000)

@@ -1,5 +1,7 @@
 """Per-track accounting and measured report reserve, independent of global budget."""
 
+from .usage import track_tokens
+
 def track_limit(run, track):
     config = run['config']
     if config.get('token_budget_unlimited'): return None
@@ -13,7 +15,7 @@ def track_budget(run, track):
     def tokens(part):
         return max(int(part.get("totalTokens") or 0),
                    int(part.get("inputTokens") or 0) + int(part.get("outputTokens") or 0))
-    used = tokens(usage.get("total") or {})
+    used = track_tokens(track, run["config"].get("token_budget_excludes_cached", True))
     limit = track_limit(run, track)
     remaining = max(0, limit - used) if limit is not None else None
     reserve = max((limit + 3) // 4, (tokens(usage.get("last") or {}) * 24 + 4) // 5) if limit else 0

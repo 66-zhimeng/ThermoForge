@@ -133,8 +133,16 @@ class RunStore(AutonomyMixin):
 
             def matches(normalized):
                 variants = [normalized]
+                if normalized.get("sample_scope") == "auto" and normalized.get("minimum_operating_samples") == 32:
+                    variants += [{k: v for k, v in item.items()
+                                  if k not in {"sample_scope", "minimum_operating_samples"}}
+                                 for item in list(variants)]
+                if normalized.get("token_budget_excludes_cached", True):
+                    variants += [{k: v for k, v in item.items() if k != "token_budget_excludes_cached"}
+                                 for item in list(variants)]
                 if normalized.get('round_campaign_id') is None:
-                    variants.append({k:v for k,v in normalized.items() if k != 'round_campaign_id'})
+                    variants += [{k:v for k,v in item.items() if k != 'round_campaign_id'}
+                                 for item in list(variants)]
                 if normalized.get('repair_experiments_per_track', 2) == 2:
                     variants += [{k: v for k, v in item.items() if k != 'repair_experiments_per_track'} for item in list(variants)]
                 if not normalized.get("token_budget_unlimited"):

@@ -15,7 +15,7 @@ from .codex import CodexConfig, CodexSession
 from .research_tools import ResearchTools
 from .store import RunStore
 from .strategy import strategy_advice
-from .usage import begin_process, merge_usage
+from .usage import begin_process, identify_usage, merge_usage, budget_tokens, track_tokens
 from .evidence_projection import compact_record
 from .turn_context import acknowledge_context, build_turn_context, read_message_page, build_team_page
 
@@ -24,7 +24,7 @@ RESEARCH_INSTRUCTIONS = """你是 ThermoForge 中一个独立的 Codex 研究智
 使用提供的研究工具连续完成资料、假设、实现、实验、反馈和报告。
 研究对象是暖通设备模型，不是训练或更改 Codex 的模型权重。
 每轮已投递冻结协议摘要、未读消息和新反馈，不必再次轮询相同内容。
-首次实现模型前按需获取完整 research_protocol，后续沿用冻结协议；
+首次实现模型前读取 research_protocol 的完整模型契约，按返回的 section/offset 继续读取所需节，后续沿用冻结协议；
 恢复会话保留上下文时不必每轮重复读取不变协议。遵守冻结数据/白名单/评价协议。
 默认数据查询使用活动实时 API：research_datasource_status 查看地址，
 research_datasource_instances 发现点位，research_datasource_values/history 查询当前值或带时区的历史区间。
@@ -268,7 +268,9 @@ class ResearchEngine:
             method, params = event.get("method", ""), event.get("params") or {}
             if method == "thread/tokenUsage/updated":
                 usage = params.get("tokenUsage") or {}
-                self._record_usage(rid, tid, usage, generation)
+                self._record_usage(rid, tid, usage, generation,
+                                   turn_id=params.get("turnId"),
+                                   call_id=params.get("callId") or params.get("requestId") or params.get("responseId"))
             if method in {"turn/started", "turn/completed", "thread/status/changed", "model/rerouted",
                           "error", "session/needs_input"}:
                 self.store.event(rid, method, params, tid)
@@ -298,20 +300,44 @@ class ResearchEngine:
         return int(totals.get("totalTokens") or
                    ((totals.get("inputTokens") or 0) + (totals.get("outputTokens") or 0)))
 
-    def _record_usage(self, rid, tid, raw, generation):
+    def _record_usage(self, rid, tid, raw, generation, *, turn_id=None, call_id=None):
         before = self.store.get_track(rid, tid)
+        if generation != before.get("usage_generation"):
+            return
+        if not raw.get("last"):
+            # 只有累计 total 无法可靠恢复本次缓存/输出拆分；不能默默当零
+            # 继续消耗预算，也不能把累计快照当一次调用重复收费。
+            self.store.event(rid, "model.usage_unavailable", {
+                "usage_generation": generation, "raw_total": raw.get("total"),
+                "reason": "missing_last_measurement"}, tid)
+            run = self.store.get_run(rid)
+            if run["status"] == "running":
+                self.store.update_run(rid, {"status": "pausing", "error": "后端未返回单次 last 用量，暂停以避免预算欠计。"})
+            return
+        raw = identify_usage(raw, thread_id=before.get("thread_id"),
+                             turn_id=turn_id if turn_id is not None else before.get("turns"), call_id=call_id)
         patch = merge_usage(before, raw, generation)
         if patch is not None:
+            delta = patch["usage_delta"]
+            excludes_cached = self.store.get_run(rid)["config"].get("token_budget_excludes_cached", True)
+            budget_delta = budget_tokens(delta, excludes_cached)
             self.store.update_track(rid, tid, patch)
-            total = sum(self._tokens(t.get("usage")) for t in self.store.list_tracks(rid))
+            total = sum(track_tokens(t, excludes_cached) for t in self.store.list_tracks(rid))
             self.store.update_run(rid, {"tokens_used": total})
-            previous = (before.get("usage") or {}).get("total") or {}
-            delta = {k: max(0, v - previous.get(k, 0)) for k, v in patch["usage"]["total"].items()}
+            if not before.get("usage_seen_measurements"):
+                self.store.event(rid, "model.usage_segment_started", {
+                    "usage_generation": generation, "reason": "process_first_measurement",
+                    "previous_generation": before.get("usage_previous_generation"),
+                    "note": "新进程首条测量开始分段；保留之前消费，不用单次计数升降判断重启。"}, tid)
             if any(delta.values()):
                 self.store.event(rid, "model.usage_increment", {"usage_generation": generation,
                     "research_turn": before["turns"], "delta": delta,
                     "last": raw.get("last"),
-                    "note": "累计计数的去重增量；缓存输入包含在input中，推理输出包含在output中，不代表费用。"}, tid)
+                    "raw_total": raw.get("total"), "budget_delta": budget_delta,
+                    "measurement_id": raw["measurement_id"],
+                    "measurement_id_source": raw["measurement_id_source"],
+                    "token_budget_excludes_cached": excludes_cached,
+                    "note": "last 为单次调用测量；按测量身份去重后直接累加非缓存输入与输出；原始 total 仅供审计与无调用 ID 时的指纹去重，不代表费用。"}, tid)
 
     async def _turn(self, rid, tid, prompt):
         current = self.store.get_track(rid, tid)
@@ -330,7 +356,8 @@ class ResearchEngine:
             self.store.event(rid, "turn.result", {"status": result.status, "text": result.text,
                                                   "error": result.error}, tid)
             if result.usage:
-                self._record_usage(rid, tid, result.usage, current.get("usage_generation"))
+                self._record_usage(rid, tid, result.usage, current.get("usage_generation"),
+                                   turn_id=result.turn_id)
             if result.status == "failed":
                 raise RuntimeError(str(result.error or "Codex 回合失败"))
             if result.status == "completed":

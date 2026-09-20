@@ -496,6 +496,31 @@
             "title": "Dataset Ref",
             "type": "string"
           },
+          "device_config_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Device Config Id"
+          },
+          "device_snapshot_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Device Snapshot Sha256"
+          },
           "view_id": {
             "anyOf": [
               {
@@ -516,6 +541,35 @@
             "title": "Candidates",
             "type": "integer"
           },
+          "sample_scope": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "running",
+              "all"
+            ],
+            "title": "Sample Scope",
+            "type": "string"
+          },
+          "minimum_operating_samples": {
+            "default": 32,
+            "minimum": 3,
+            "title": "Minimum Operating Samples",
+            "type": "integer"
+          },
+          "round_campaign_id": {
+            "anyOf": [
+              {
+                "pattern": "^CAMPAIGN-[0-9a-f]{16}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Round Campaign Id"
+          },
           "model": {
             "anyOf": [
               {
@@ -525,7 +579,7 @@
                 "type": "null"
               }
             ],
-            "default": "gpt-6-astra",
+            "default": "gpt-5.6-luna",
             "title": "Model"
           },
           "reasoning_effort": {
@@ -537,7 +591,7 @@
                 "type": "null"
               }
             ],
-            "default": "ultra",
+            "default": "max",
             "title": "Reasoning Effort"
           },
           "max_experiments": {
@@ -554,6 +608,13 @@
             "title": "Max Experiments Per Track",
             "type": "integer"
           },
+          "repair_experiments_per_track": {
+            "default": 2,
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Repair Experiments Per Track",
+            "type": "integer"
+          },
           "max_turns": {
             "default": 8,
             "maximum": 200,
@@ -561,11 +622,47 @@
             "title": "Max Turns",
             "type": "integer"
           },
+          "token_budget_unlimited": {
+            "default": false,
+            "title": "Token Budget Unlimited",
+            "type": "boolean"
+          },
+          "token_budget_excludes_cached": {
+            "default": true,
+            "title": "Token Budget Excludes Cached",
+            "type": "boolean"
+          },
           "token_budget": {
             "default": 1000000,
             "minimum": 1000,
             "title": "Token Budget",
             "type": "integer"
+          },
+          "token_budget_per_track": {
+            "anyOf": [
+              {
+                "minimum": 1000,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Token Budget Per Track"
+          },
+          "token_budget_main": {
+            "anyOf": [
+              {
+                "minimum": 1000,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Token Budget Main"
           },
           "strategy": {
             "default": "independent",

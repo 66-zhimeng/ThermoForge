@@ -98,10 +98,14 @@ def test_usage_events_are_incremental_and_duplicate_notifications_do_not_add_cos
     store.update_track(rid, "candidate-1", {"usage_generation": "G", "usage_base": {}, "usage_process": {}})
     raw = {"total": {"totalTokens": 120, "inputTokens": 100, "cachedInputTokens": 80,
                       "outputTokens": 20, "reasoningOutputTokens": 10}}
+    raw["last"] = raw["total"].copy()
     engine._record_usage(rid, "candidate-1", raw, "G")
     engine._record_usage(rid, "candidate-1", raw, "G")
-    engine._record_usage(rid, "candidate-1", {"total": {"totalTokens": 130, "outputTokens": 30}}, "G")
+    engine._record_usage(rid, "candidate-1", {"total": {"totalTokens": 250},
+                        "last": {"totalTokens": 130, "inputTokens": 100, "outputTokens": 30}}, "G")
     rows = [e["payload"] for e in store.events(rid, limit=1000)["events"] if e["kind"] == "model.usage_increment"]
-    assert [e["delta"]["totalTokens"] for e in rows] == [120, 10]
+    assert [e["delta"]["totalTokens"] for e in rows] == [120, 130]
     assert rows[0]["delta"]["cachedInputTokens"] == 80
-    assert store.get_run(rid)["tokens_used"] == 130
+    assert [e["budget_delta"] for e in rows] == [40, 130]
+    assert rows[0]["raw_total"] == raw["total"]
+    assert store.get_run(rid)["tokens_used"] == 170

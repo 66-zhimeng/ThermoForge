@@ -69,6 +69,9 @@ for line in sys.stdin:
   event('turn/started',{'threadId':thread,'turn':{'id':turn,'status':'inProgress'}})
   out({'id':i,'result':{'turn':{'id':turn,'status':'inProgress'}}})
   event('thread/tokenUsage/updated',{'threadId':thread,'turnId':turn,'tokenUsage':{'total':{'totalTokens':42},'last':{'totalTokens':21}}})
+  if mode=='usage-two-calls':
+   event('thread/tokenUsage/updated',{'threadId':thread,'turnId':turn,'tokenUsage':{'total':{'totalTokens':42},'last':{'totalTokens':21}}})
+   event('thread/tokenUsage/updated',{'threadId':thread,'turnId':turn,'tokenUsage':{'total':{'totalTokens':63},'last':{'totalTokens':21}}})
   event('item/completed',{'threadId':thread,'item':{'type':'reasoning','id':'thought','summary':['摘要'],'content':['不持久化内部推理']}})
   if mode=='reroute':
    event('model/rerouted',{'threadId':thread,'turnId':turn,'fromModel':config['model'],'toModel':'smaller-model','reason':'test'});continue
@@ -107,6 +110,44 @@ SPECS = [{"name": "tf_probe", "description": "协议测试工具", "inputSchema"
 
 async def echo(name, args):
     return {"ok": True, **args}
+
+
+def test_usage_notifications_and_turn_results_share_measurement_identity(config):
+    from thermoforge_v2.usage import begin_process, merge_usage
+
+    async def scenario():
+        track = begin_process({})
+        received = []
+
+        def record(value):
+            patch = merge_usage(track, value, track["usage_generation"])
+            if patch is not None:
+                track.update(patch)
+
+        async def event(value):
+            if value["method"] == "thread/tokenUsage/updated":
+                usage = value["params"]["tokenUsage"]
+                received.append(usage)
+                record(usage)
+
+        session = CodexSession(config, SPECS, echo, event)
+        results = []
+        try:
+            await session.start()
+            for _ in range(2):
+                result = await session.turn("usage-two-calls")
+                results.append(result)
+                record(result.usage)
+        finally:
+            await session.close()
+        assert len(received) == 6  # 每个 turn 两次调用，其中第一次通知重复。
+        assert len(track["usage_seen_measurements"]) == 4
+        assert track["budget_tokens_used"] == 84
+        assert received[0]["measurement_id"] == received[1]["measurement_id"]
+        assert received[0]["measurement_id"] != received[2]["measurement_id"]
+        assert results[0].usage["measurement_id"] == received[2]["measurement_id"]
+        assert results[1].usage["measurement_id"] == received[5]["measurement_id"]
+    asyncio.run(scenario())
 
 
 def test_independent_processes_tools_and_resume(config):

@@ -112,23 +112,23 @@ def test_invalid_config_rejected():
         RunConfig(goal_id="RG-0001", dataset_ref="x", experiment_workers=2)
 
 
-def test_new_run_defaults_to_astra_ultra_without_changing_explicit_legacy_values(tmp_path):
+def test_new_run_defaults_to_luna_max_without_changing_explicit_legacy_values(tmp_path):
     store = RunStore(tmp_path / "state")
     request = {"goal_id": "RG-0001", "dataset_ref": "D@rev_0001"}
-    run = store.create_run(request, {"fingerprint": "frozen"}, "astra-default")
-    assert CODEX_MODEL == run["config"]["model"] == "gpt-6-astra"
-    assert CODEX_EFFORT == run["config"]["reasoning_effort"] == "ultra"
+    run = store.create_run(request, {"fingerprint": "frozen"}, "luna-default")
+    assert CODEX_MODEL == run["config"]["model"] == "gpt-5.6-luna"
+    assert CODEX_EFFORT == run["config"]["reasoning_effort"] == "max"
     assert CODEX_SERVICE_TIER == "default"
-    assert store.find_request(request, "astra-default") == run
+    assert store.find_request(request, "luna-default") == run
     assert store.find_request(request | {"model": CODEX_MODEL, "reasoning_effort": CODEX_EFFORT},
-                              "astra-default") == run
+                              "luna-default") == run
     for value in (None, "", "  "):
         parsed = RunConfig.model_validate(request | {"model": value, "reasoning_effort": value})
         assert parsed.model is None and parsed.reasoning_effort is None
     explicit = RunConfig.model_validate(request | {"model": " custom-model ", "reasoning_effort": " high "})
     assert explicit.model == "custom-model" and explicit.reasoning_effort == "high"
     with pytest.raises(V2Error, match="不同"):
-        store.find_request(request | {"model": None, "reasoning_effort": None}, "astra-default")
+        store.find_request(request | {"model": "gpt-6-astra", "reasoning_effort": "ultra"}, "luna-default")
 
 
 def test_queued_pause_wins_over_delayed_scheduler(tmp_path):

@@ -11,11 +11,12 @@ from thermoforge_v2.store import RunStore
 MODEL = {"category": "data", "estimator": "ridge", "hyperparameters": {"alpha": 1}}
 
 
-def setup_run(tmp_path, *, mode="autonomous", budget=10000, candidates=1):
+def setup_run(tmp_path, *, mode="autonomous", budget=10000, candidates=1, config=None):
     store = RunStore(tmp_path / "state")
     run = store.create_run({"goal_id": "RG-0001", "dataset_ref": "D@rev_0001",
                             "research_mode": mode, "token_budget": budget,
-                            "candidates": candidates}, {"fingerprint": "frozen"}, "closure-test")
+                            "candidates": candidates, **(config or {})},
+                           {"fingerprint": "frozen"}, "closure-test")
     rid = run["run_id"]
     store.update_run(rid, {"status": "running"})
     store.create_track(rid, "main", "main")
@@ -75,21 +76,52 @@ def test_no_usage_uses_fraction_only_and_closure_event_is_durable(tmp_path):
     assert sum(event["kind"] == "research.closure_started" for event in reopened.events(rid)["events"]) == 1
 
 
-def test_usage_last_reserves_multiple_calls_and_main_context_without_double_counting_cache(tmp_path):
+def test_usage_last_reserves_multiple_calls_in_the_same_accounting_as_tokens_used(tmp_path):
     store, rid = setup_run(tmp_path, budget=100000, candidates=2)
     store.update_track(rid, "candidate-1", {"usage": {"last": {
         "inputTokens": 5500, "outputTokens": 500, "totalTokens": 6000, "cachedInputTokens": 4000}}})
     store.update_track(rid, "candidate-2", {"usage": {"last": {
         "inputTokens": 4000, "outputTokens": 1000, "cachedInputTokens": 3000}}})
     store.update_track(rid, "main", {"usage": {"last": {"totalTokens": 1000}}})
-    reserve_tokens = math.ceil((6000 + 5000 + 6000) * 4 * 1.2)
+    # 预算口径：非缓存输入 + 输出。candidate-1=2000、candidate-2=2000、
+    # main 只有 totalTokens 故按 1000 观测，但按最大候选上下文取 2000。
+    reserve_tokens = math.ceil((2000 + 2000 + 2000) * 4 * 1.2)
     store.update_run(rid, {"tokens_used": 100000 - reserve_tokens})
     state = store.autonomy_state(rid)
     assert state["closing_for_tokens"] and state["report_token_reserve"] == reserve_tokens
     closure = store.get_run(rid)["research_closure"]
     assert closure["observed_last_call_tokens_by_track"]["main"] == 1000
-    assert closure["estimated_call_tokens_by_track"]["main"] == 6000
-    assert closure["estimated_call_tokens_by_track"]["candidate-2"] == 5000
+    assert closure["observed_last_call_tokens_by_track"]["candidate-1"] == 2000
+    assert closure["observed_gross_last_call_tokens_by_track"]["candidate-1"] == 6000
+    assert closure["token_budget_excludes_cached"] is True
+    assert closure["estimated_call_tokens_by_track"]["main"] == 2000
+    assert closure["estimated_call_tokens_by_track"]["candidate-2"] == 2000
+
+
+def test_gross_context_no_longer_closes_a_run_with_most_of_its_budget_unspent(tmp_path):
+    """回归 RUN-6515a7ce86394ac5：毛口径预留把 5M 预算的 78% 锁成报告储备。"""
+    store, rid = setup_run(tmp_path, budget=5000000, candidates=5)
+    for tid in ("main", *(f"candidate-{i}" for i in range(1, 6))):
+        store.update_track(rid, tid, {"usage": {"last": {
+            "inputTokens": 138000, "cachedInputTokens": 114000,
+            "outputTokens": 1000, "totalTokens": 139000}}})
+    store.update_run(rid, {"tokens_used": 1103411})
+    state = store.autonomy_state(rid)
+    # 毛口径下预留 = 139000*6*4.8 ≈ 4.0M > 剩余 3.9M，会立刻收尾；
+    # 净口径下每轨迹 25000，预留 720000 低于 25% 下限，取下限 1.25M。
+    assert state["report_token_reserve"] == 1250000
+    assert state["closing_for_tokens"] is False
+    assert "research_closure" not in store.get_run(rid)
+
+
+def test_explicit_gross_budget_reserves_gross_context(tmp_path):
+    store, rid = setup_run(tmp_path, budget=100000, candidates=1,
+                           config={"token_budget_excludes_cached": False})
+    for tid in ("main", "candidate-1"):
+        store.update_track(rid, tid, {"usage": {"last": {
+            "inputTokens": 5500, "outputTokens": 500, "cachedInputTokens": 4000}}})
+    state = store.autonomy_state(rid)
+    assert state["report_token_reserve"] == math.ceil(6000 * 2 * 4 * 1.2)
 
 
 def test_rejected_new_job_persists_closure_without_reserving_an_experiment(tmp_path):

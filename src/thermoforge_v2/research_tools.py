@@ -162,6 +162,9 @@ def prepare_protocol(ctx: ToolContext, config_dict: Mapping[str, Any]) -> dict[s
     if y_floor is not None and (not math.isfinite(float(y_floor)) or float(y_floor) <= 0):
         raise ValueError("y_floor 必须为有限正数")
     # 在统一服务预物化，启动前发现缺变量/空对象，而非六条轨迹各自猜测配置。
+    from .operating_samples import operating_view, split_coverage
+    view = operating_view(view, variables, scope=cfg.get("sample_scope", "auto"),
+                          minimum=cfg.get("minimum_operating_samples", 32))
     materialized = materialize_view(ctx.vault, view, ctx.view_cache_root)
     if not materialized.table.num_rows:
         raise ValueError("冻结视图无数据")
@@ -177,6 +180,8 @@ def prepare_protocol(ctx: ToolContext, config_dict: Mapping[str, Any]) -> dict[s
     if not split.train_idx or not split.validate_idx or not split.test_idx:
         raise ValueError("时间切分及 purge/embargo 后训练、验证和留出都必须非空")
     from .admission import guard_observed_development_dates
+    coverage = split_coverage(materialized.table.to_pandas(), view, split.boundaries,
+                              holdout.holdout_objects if holdout.enabled else ())
     guard_observed_development_dates(goal.model_dump(), timestamps, split.test_idx,
                                      holdout.holdout_objects if holdout.enabled else ())
     # 语义可建模性门只看训练段及非留出设备，避免准入诊断先读取留出标签。
@@ -240,6 +245,11 @@ def prepare_protocol(ctx: ToolContext, config_dict: Mapping[str, Any]) -> dict[s
     if view.get("feature_sources"):
         protocol["input_metadata"] = [v for v in projected_view_variables(variables, view, source_objects)
                                       if v["property_code"] in view["features"]]
+    if coverage is not None:
+        selection = (materialized.table.schema.metadata or {}).get(b"sample_selection")
+        if selection:
+            coverage["sample_selection"] = json.loads(selection)
+        protocol["operating_coverage"] = coverage
     protocol["fingerprint"] = _digest(protocol)
     return protocol
 
@@ -373,7 +383,8 @@ class ResearchTools(LiveDataTools):
 
     def tool_specs(self) -> list[dict[str, Any]]:
         specs = [
-            ("research_protocol", "读取冻结目标、允许特征、模型接口与评价协议；只反馈 validate。", {}, []),
+            ("research_protocol", "默认返回冻结协议摘要、完整模型契约和各节字节数。按 section、offset 读取节的 JSON 文本；offset 为字符偏移，依次拼接 content 后解析 JSON。只反馈 validate。", {
+                "section": _STRING, "offset": {"type": "integer", "minimum": 0}}, []),
             ("research_boundary_retests", "读取当前运行和轨迹的追加开发复测证据，含区间误差、响应曲线、实际输入输出与违反幅度；不读取最终留出。", {
                 "experiment_id": _STRING, "offset": {"type": "integer", "minimum": 0}}, []),
             ("research_data_summary", "查看训练与验证段的固定分位数和少量样本；不读取最终留出。", {}, []),
@@ -448,7 +459,8 @@ class ResearchTools(LiveDataTools):
                 raise ValueError(f"工具参数不匹配: unknown={sorted(unknown)}, missing={sorted(missing)}")
             result = getattr(self, "_" + name.removeprefix("research_"))(**values)
             response = {"ok": True, "tool": name, "id": result.get("id"), "summary": result}
-            if len(json.dumps(response, ensure_ascii=False).encode("utf-8")) > 32 * 1024:
+            # 协议已按实际响应字节分页，契约不能进入通用有损 compact。
+            if name != "research_protocol" and len(json.dumps(response, ensure_ascii=False).encode("utf-8")) > 32 * 1024:
                 # 已保存事实不丢失，响应只做摘要；不能以全量工件路径绕过身份边界。
                 def compact(value):
                     if isinstance(value, str):
@@ -480,7 +492,7 @@ class ResearchTools(LiveDataTools):
         from thermoforge_v2.history_library import search_history
         return search_history(self.store, self.run_id, self.track_id, query, kind, limit, offset)
 
-    def _protocol(self) -> dict[str, Any]:
+    def _protocol(self, section: str | None = None, offset: int = 0) -> dict[str, Any]:
         p = self.protocol
         from .model_admission import model_options, ROLES
         available_physics, unavailable_physics = model_options(p, PHYSICS_MODELS)
@@ -523,7 +535,9 @@ class ResearchTools(LiveDataTools):
                 "→登记实际反馈的 finding→引用自己的最新实验修订方案。"
                 "达到目标或有依据停止时先提交完整报告，再调用 research_stop。"
                 "不同候选可得到相同结论，不强迫制造差异。")
-        return response
+        from .protocol_pages import protocol_page
+        return protocol_page(response, section, offset, goal_id=p.get("goal_id"),
+                             dataset_ref=p.get("dataset_ref"))
 
     def _data_summary(self) -> dict[str, Any]:
         p = self.protocol

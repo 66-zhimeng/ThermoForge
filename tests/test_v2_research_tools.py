@@ -67,6 +67,40 @@ def test_protocol_freezes_comparable_data_seed_and_search_surface(setup):
         prepare_protocol(ctx, cfg)
 
 
+def test_oversized_protocol_uses_real_section_pages_and_keeps_contracts(setup, monkeypatch):
+    from thermoforge_v2 import research_tools
+    _, _, _, tools = setup
+    # 目录未来扩展到三项以上时也不能被通用 compact 截断。
+    monkeypatch.setattr(research_tools, "DATA_ESTIMATORS", tuple(f"estimator-{i}" for i in range(8)))
+    # 绕过构造来源的体积差异，只扩大本工具所读冻结快照；不修改持久协议。
+    frozen = dict(tools.protocol)
+    frozen["device_snapshot"] = {"devices": [{"evidence": "设备来源" * 5000} for _ in range(4)]}
+    frozen["device_constraints"] = [{"status": "unknown", "reason": "缺少已确认参数"} for _ in range(52)]
+    monkeypatch.setattr(type(tools), "protocol", property(lambda self: frozen))
+    first = tools.call("research_protocol", {})
+    assert first["ok"] and not first.get("truncated")
+    overview = first["summary"]
+    assert "device_snapshot" not in overview
+    assert len(overview["model_catalog"]["data_estimators"]) > 3
+    assert "section" in next(s for s in tools.tool_specs() if s["name"] == "research_protocol")["inputSchema"]["properties"]
+    for section in ("device_snapshot", "device_constraints", "model_interface", "model_catalog"):
+        parts = []
+        args = {"section": section, "offset": 0}
+        while True:
+            result = tools.call("research_protocol", args)
+            assert result["ok"] and not result.get("truncated")
+            assert len(json.dumps(result, ensure_ascii=False).encode("utf-8")) <= 32 * 1024
+            page = result["summary"]
+            for contract in ("model_interface", "model_catalog"):
+                assert page[contract] == overview[contract]
+            parts.append(page["content"])
+            if not page["has_more"]:
+                break
+            assert page["next"]["tool"] == "research_protocol"
+            args = page["next"]["arguments"]
+        assert json.loads("".join(parts)) == (overview[section] if section in overview else frozen[section])
+
+
 def test_device_profile_reaches_real_experiment_and_remains_frozen(setup):
     from thermoforge_v2.device_profiles import ProfileStore
     ctx, store, run_id, tools = setup

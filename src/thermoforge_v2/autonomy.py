@@ -8,6 +8,7 @@ import time
 import uuid
 
 from .contracts import V2Error
+from .usage import budget_tokens
 
 
 SETTLED = {"completed", "failed", "cancelled", "interrupted"}
@@ -40,21 +41,35 @@ class AutonomyMixin:
         remaining = max(0, budget - used)
         stopped = {item["track_id"] for item in _records(db, run["run_id"], "stops")}
 
-        def measured_last(track):
+        # 预留必须与 tokens_used 同口径：后者默认扣除缓存输入，若预留按毛上下文
+        # （含缓存）估算，两者不可比，缓存命中率越高预留越虚高。实测一次运行缓存
+        # 占输入 82.7%，毛口径预留会放大约 5 倍并提前收尾。
+        excludes_cached = run["config"].get("token_budget_excludes_cached", True)
+
+        def last_counters(track):
             last = (track.get("usage") or {}).get("last") or {}
             if not isinstance(last, dict):
-                return 0
-
-            def counter(name):
+                return {}
+            counters = {}
+            for name in ("totalTokens", "inputTokens", "outputTokens", "cachedInputTokens"):
                 value = last.get(name)
-                if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
-                    return value
-                return int(value) if isinstance(value, float) and math.isfinite(value) and value >= 0 else 0
+                if isinstance(value, bool) or value is None:
+                    continue
+                if isinstance(value, int) and value >= 0:
+                    counters[name] = value
+                elif isinstance(value, float) and math.isfinite(value) and value >= 0:
+                    counters[name] = int(value)
+            return counters
 
-            # Cached input is already included in inputTokens; never add it twice.
-            return max(counter("totalTokens"), counter("inputTokens") + counter("outputTokens"))
+        def measured_last(track):
+            # 拆分齐全时按预算口径；只有 totalTokens 时无从扣缓存，保守全额计入。
+            return budget_tokens(last_counters(track), excludes_cached)
+
+        def gross_last(track):
+            return budget_tokens(last_counters(track), False)
 
         observed = {track["track_id"]: measured_last(track) for track in tracks}
+        observed_gross = {track["track_id"]: gross_last(track) for track in tracks}
         candidates = [track for track in tracks if track.get("role") == "candidate"]
         largest_context = max((observed[track["track_id"]] for track in candidates), default=0)
         calls = {}
@@ -66,6 +81,9 @@ class AutonomyMixin:
             if track.get("role") == "main":
                 estimate = max(estimate, largest_context)
             calls[tid] = estimate
+        # floor 与 usage_reserve 现在都按预算口径（默认扣除缓存），与 tokens_used
+        # 可比。1.2 倍余量与 25% 下限仍覆盖报告调用比历史调用更长的情况；
+        # 这不是实际扣账，不承诺报告成本。
         floor = (budget + 3) // 4
         usage_reserve = (sum(calls.values()) * 24 + 4) // 5  # ceil(4 calls × 1.2 margin)
         reserve = max(floor, usage_reserve)
@@ -89,8 +107,10 @@ class AutonomyMixin:
                     "minimum_reserve_tokens": floor, "usage_reserve_tokens": usage_reserve,
                     "estimated_calls_per_track": 4, "safety_multiplier": 1.2,
                     "observed_last_call_tokens_by_track": observed,
+                    "observed_gross_last_call_tokens_by_track": observed_gross,
+                    "token_budget_excludes_cached": bool(excludes_cached),
                     "estimated_call_tokens_by_track": calls,
-                    "estimation_method": "max(25% budget, 4 calls per unfinished track with 20% margin); main uses at least largest candidate context",
+                    "estimation_method": "max(25% budget, 4 calls per unfinished track with 20% margin) in the same budget accounting as tokens_used; main uses at least largest candidate context",
                     "estimate_note": "报告额度为基于实际最后一次用量的保守估算，不保证足够；未知用量只使用预算比例。",
                     "triggered_at": closure.get("triggered_at", time.time()),
                     "evaluated_at": time.time(),

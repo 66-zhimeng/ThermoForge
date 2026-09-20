@@ -312,6 +312,8 @@ def run(spec_path: Path) -> dict[str, Any]:
     if holdout.get("enabled") and not holdout_objects:
         raise ValueError("equipment_holdout.enabled 但未给出 holdout_objects")
     holdout_set = set(holdout_objects)
+    from thermoforge_v2.operating_samples import split_coverage
+    split_coverage(df, view_definition, split.boundaries, holdout_set)
 
     # ---- 泄漏自检（TFX-903）
     check_no_leakage(ts_list, split.train_idx, split.validate_idx,

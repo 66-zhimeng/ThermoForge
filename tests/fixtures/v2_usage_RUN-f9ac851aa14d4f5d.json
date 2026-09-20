@@ -1,0 +1,533 @@
+{
+  "source_run_id": "RUN-f9ac851aa14d4f5d",
+  "measurements": [
+    {
+      "event_seq": 20130,
+      "track_id": "main",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 0,
+        "inputTokens": 14831,
+        "outputTokens": 78,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 14909
+      }
+    },
+    {
+      "event_seq": 20131,
+      "track_id": "main",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 14592,
+        "inputTokens": 15004,
+        "outputTokens": 98,
+        "reasoningOutputTokens": 36,
+        "totalTokens": 15102
+      }
+    },
+    {
+      "event_seq": 20140,
+      "track_id": "main",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 14848,
+        "inputTokens": 15215,
+        "outputTokens": 222,
+        "reasoningOutputTokens": 132,
+        "totalTokens": 15437
+      }
+    },
+    {
+      "event_seq": 20146,
+      "track_id": "main",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 14976,
+        "inputTokens": 19285,
+        "outputTokens": 188,
+        "reasoningOutputTokens": 22,
+        "totalTokens": 19473
+      }
+    },
+    {
+      "event_seq": 20150,
+      "track_id": "main",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 19072,
+        "inputTokens": 24410,
+        "outputTokens": 1052,
+        "reasoningOutputTokens": 516,
+        "totalTokens": 25462
+      }
+    },
+    {
+      "event_seq": 20155,
+      "track_id": "main",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 24192,
+        "inputTokens": 26056,
+        "outputTokens": 1369,
+        "reasoningOutputTokens": 307,
+        "totalTokens": 27425
+      }
+    },
+    {
+      "event_seq": 20159,
+      "track_id": "main",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 25856,
+        "inputTokens": 28630,
+        "outputTokens": 2687,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 31317
+      }
+    },
+    {
+      "event_seq": 20160,
+      "track_id": "main",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 28416,
+        "inputTokens": 31747,
+        "outputTokens": 120,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 31867
+      }
+    },
+    {
+      "event_seq": 20198,
+      "track_id": "candidate-1",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 0,
+        "inputTokens": 15612,
+        "outputTokens": 147,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 15759
+      }
+    },
+    {
+      "event_seq": 20210,
+      "track_id": "candidate-5",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 0,
+        "inputTokens": 15612,
+        "outputTokens": 144,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 15756
+      }
+    },
+    {
+      "event_seq": 20222,
+      "track_id": "candidate-2",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 0,
+        "inputTokens": 15612,
+        "outputTokens": 153,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 15765
+      }
+    },
+    {
+      "event_seq": 20224,
+      "track_id": "candidate-4",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 0,
+        "inputTokens": 15612,
+        "outputTokens": 154,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 15766
+      }
+    },
+    {
+      "event_seq": 20228,
+      "track_id": "candidate-3",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 0,
+        "inputTokens": 15612,
+        "outputTokens": 193,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 15805
+      }
+    },
+    {
+      "event_seq": 20238,
+      "track_id": "candidate-3",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 15488,
+        "inputTokens": 21671,
+        "outputTokens": 236,
+        "reasoningOutputTokens": 97,
+        "totalTokens": 21907
+      }
+    },
+    {
+      "event_seq": 20243,
+      "track_id": "candidate-1",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 15488,
+        "inputTokens": 21692,
+        "outputTokens": 589,
+        "reasoningOutputTokens": 516,
+        "totalTokens": 22281
+      }
+    },
+    {
+      "event_seq": 20246,
+      "track_id": "candidate-2",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 15488,
+        "inputTokens": 21547,
+        "outputTokens": 624,
+        "reasoningOutputTokens": 516,
+        "totalTokens": 22171
+      }
+    },
+    {
+      "event_seq": 20247,
+      "track_id": "candidate-2",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 21376,
+        "inputTokens": 22816,
+        "outputTokens": 51,
+        "reasoningOutputTokens": 18,
+        "totalTokens": 22867
+      }
+    },
+    {
+      "event_seq": 20249,
+      "track_id": "candidate-4",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 15488,
+        "inputTokens": 21547,
+        "outputTokens": 598,
+        "reasoningOutputTokens": 516,
+        "totalTokens": 22145
+      }
+    },
+    {
+      "event_seq": 20250,
+      "track_id": "candidate-4",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 21376,
+        "inputTokens": 22173,
+        "outputTokens": 45,
+        "reasoningOutputTokens": 12,
+        "totalTokens": 22218
+      }
+    },
+    {
+      "event_seq": 20251,
+      "track_id": "candidate-1",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 21504,
+        "inputTokens": 22404,
+        "outputTokens": 196,
+        "reasoningOutputTokens": 25,
+        "totalTokens": 22600
+      }
+    },
+    {
+      "event_seq": 20252,
+      "track_id": "candidate-1",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 22272,
+        "inputTokens": 22628,
+        "outputTokens": 43,
+        "reasoningOutputTokens": 10,
+        "totalTokens": 22671
+      }
+    },
+    {
+      "event_seq": 20254,
+      "track_id": "candidate-3",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 21504,
+        "inputTokens": 23961,
+        "outputTokens": 728,
+        "reasoningOutputTokens": 516,
+        "totalTokens": 24689
+      }
+    },
+    {
+      "event_seq": 20255,
+      "track_id": "candidate-3",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 23808,
+        "inputTokens": 24717,
+        "outputTokens": 51,
+        "reasoningOutputTokens": 18,
+        "totalTokens": 24768
+      }
+    },
+    {
+      "event_seq": 20257,
+      "track_id": "candidate-5",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 15488,
+        "inputTokens": 18283,
+        "outputTokens": 1200,
+        "reasoningOutputTokens": 1034,
+        "totalTokens": 19483
+      }
+    },
+    {
+      "event_seq": 20259,
+      "track_id": "candidate-4",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 22016,
+        "inputTokens": 22246,
+        "outputTokens": 126,
+        "reasoningOutputTokens": 14,
+        "totalTokens": 22372
+      }
+    },
+    {
+      "event_seq": 20270,
+      "track_id": "candidate-2",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 22656,
+        "inputTokens": 22895,
+        "outputTokens": 428,
+        "reasoningOutputTokens": 269,
+        "totalTokens": 23323
+      }
+    },
+    {
+      "event_seq": 20272,
+      "track_id": "candidate-3",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 24576,
+        "inputTokens": 24796,
+        "outputTokens": 121,
+        "reasoningOutputTokens": 88,
+        "totalTokens": 24917
+      }
+    },
+    {
+      "event_seq": 20273,
+      "track_id": "candidate-1",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 22400,
+        "inputTokens": 22699,
+        "outputTokens": 463,
+        "reasoningOutputTokens": 430,
+        "totalTokens": 23162
+      }
+    },
+    {
+      "event_seq": 20276,
+      "track_id": "candidate-2",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 22656,
+        "inputTokens": 23521,
+        "outputTokens": 67,
+        "reasoningOutputTokens": 13,
+        "totalTokens": 23588
+      }
+    },
+    {
+      "event_seq": 20277,
+      "track_id": "candidate-4",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 22016,
+        "inputTokens": 22400,
+        "outputTokens": 549,
+        "reasoningOutputTokens": 516,
+        "totalTokens": 22949
+      }
+    },
+    {
+      "event_seq": 20282,
+      "track_id": "candidate-2",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 23296,
+        "inputTokens": 23680,
+        "outputTokens": 117,
+        "reasoningOutputTokens": 12,
+        "totalTokens": 23797
+      }
+    },
+    {
+      "event_seq": 20283,
+      "track_id": "candidate-5",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 18048,
+        "inputTokens": 19511,
+        "outputTokens": 549,
+        "reasoningOutputTokens": 516,
+        "totalTokens": 20060
+      }
+    },
+    {
+      "event_seq": 20287,
+      "track_id": "candidate-1",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 22528,
+        "inputTokens": 23389,
+        "outputTokens": 1078,
+        "reasoningOutputTokens": 138,
+        "totalTokens": 24467
+      }
+    },
+    {
+      "event_seq": 20293,
+      "track_id": "candidate-4",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 24576,
+        "inputTokens": 25249,
+        "outputTokens": 893,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 26142
+      }
+    },
+    {
+      "event_seq": 20296,
+      "track_id": "candidate-4",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 25088,
+        "inputTokens": 27401,
+        "outputTokens": 252,
+        "reasoningOutputTokens": 116,
+        "totalTokens": 27653
+      }
+    },
+    {
+      "event_seq": 20300,
+      "track_id": "candidate-2",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 25472,
+        "inputTokens": 26113,
+        "outputTokens": 1510,
+        "reasoningOutputTokens": 516,
+        "totalTokens": 27623
+      }
+    },
+    {
+      "event_seq": 20303,
+      "track_id": "candidate-1",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 23168,
+        "inputTokens": 25563,
+        "outputTokens": 1175,
+        "reasoningOutputTokens": 138,
+        "totalTokens": 26738
+      }
+    },
+    {
+      "event_seq": 20307,
+      "track_id": "candidate-5",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 19328,
+        "inputTokens": 23851,
+        "outputTokens": 2144,
+        "reasoningOutputTokens": 1034,
+        "totalTokens": 25995
+      }
+    },
+    {
+      "event_seq": 20313,
+      "track_id": "candidate-3",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 24576,
+        "inputTokens": 25361,
+        "outputTokens": 2582,
+        "reasoningOutputTokens": 1385,
+        "totalTokens": 27943
+      }
+    },
+    {
+      "event_seq": 20316,
+      "track_id": "candidate-2",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 25984,
+        "inputTokens": 28786,
+        "outputTokens": 162,
+        "reasoningOutputTokens": 20,
+        "totalTokens": 28948
+      }
+    },
+    {
+      "event_seq": 20319,
+      "track_id": "candidate-3",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 25216,
+        "inputTokens": 29734,
+        "outputTokens": 154,
+        "reasoningOutputTokens": 16,
+        "totalTokens": 29888
+      }
+    },
+    {
+      "event_seq": 20323,
+      "track_id": "candidate-3",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 29568,
+        "inputTokens": 30370,
+        "outputTokens": 437,
+        "reasoningOutputTokens": 233,
+        "totalTokens": 30807
+      }
+    },
+    {
+      "event_seq": 20325,
+      "track_id": "candidate-1",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 25344,
+        "inputTokens": 27048,
+        "outputTokens": 989,
+        "reasoningOutputTokens": 256,
+        "totalTokens": 28037
+      }
+    },
+    {
+      "event_seq": 20328,
+      "track_id": "candidate-1",
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 26880,
+        "inputTokens": 28371,
+        "outputTokens": 300,
+        "reasoningOutputTokens": 9,
+        "totalTokens": 28671
+      }
+    }
+  ]
+}

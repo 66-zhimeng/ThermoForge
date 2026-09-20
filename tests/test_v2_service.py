@@ -97,6 +97,8 @@ def test_prepare_reports_missing_input_backend_and_real_frozen_protocol(service_
     assert result["protocol"]["feedback_surface"] == "validate"
     assert result["protocol"]["modelability"]["evaluated_on"] == "train"
     assert result["defaults"]["candidates"] == 5
+    assert result["defaults"]["token_budget_excludes_cached"] is True
+    assert result["config"]["token_budget_excludes_cached"] is True
     assert service.engine.launched == []
 
 
@@ -108,6 +110,7 @@ def test_start_status_control_and_idempotency_share_one_background_run(service_c
     assert service.engine.launched == [rid]
     snapshot = service.dispatch("status", {"run_id": rid})
     assert snapshot["run"]["status"] == "running"
+    assert snapshot["run"]["config"]["token_budget_excludes_cached"] is True
     assert len(snapshot["tracks"]) == 6
     paused = service.dispatch("control", {"run_id": rid, "action": "pause",
         "expected_version": snapshot["run"]["version"]})

@@ -22,6 +22,7 @@ from thermoforge_core.processes import background_process_options
 import weakref
 
 from .profile import CODEX_EFFORT, CODEX_MODEL, CODEX_SERVICE_TIER
+from .usage import identify_usage
 
 Json = dict[str, Any]
 ToolHandler = Callable[[str, Json], Awaitable[Any]]
@@ -253,7 +254,7 @@ class CodexSession:
             if expected and not re.search(rf"/{re.escape(expected)}(?:\s|$)", agent):
                 raise CodexError(
                     f"Codex 协议版本不匹配，要求 {expected}；请更新 Codex，或将 TF_CODEX_BIN 指向已验证运行时。"
-                    "旧版 0.151.0 虽可建立连接，但不能运行当前 gpt-6-astra 模型。")
+                    "旧版 0.151.0 可能无法运行当前指定的研究模型。")
             await self._send({"method": "initialized", "params": {}})
             account = await self._request("account/read", {"refreshToken": False})
             if account.get("requiresOpenaiAuth") and not account.get("account"):
@@ -476,7 +477,12 @@ class CodexSession:
         if method == "turn/started":
             self.turn_id = params.get("turn", {}).get("id", self.turn_id)
         if method == "thread/tokenUsage/updated":
-            self.usage = params.get("tokenUsage")
+            self.usage = identify_usage(params.get("tokenUsage") or {},
+                thread_id=params.get("threadId", self.thread_id),
+                turn_id=params.get("turnId", self.turn_id),
+                call_id=params.get("callId") or params.get("requestId") or params.get("responseId"))
+            # turn 返回与通知共享同一测量标识，即使缺少后端调用 ID 也不重记。
+            params = {**params, "tokenUsage": self.usage}
         if method == "item/completed" and params.get("item", {}).get("type") == "agentMessage":
             item = params["item"]
             self._messages[item["id"]] = item
